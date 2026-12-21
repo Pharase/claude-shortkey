@@ -111,7 +111,9 @@ plus **json-query**, or **dir-tree** / **file-stats** where the standard library
 
 ✅ = every template is run in the test suite: scripts must exit 0 and servers must answer `GET /health`.
 🔍 = checked statically but not run: Flutter apps need a device or emulator, and ABL needs a licensed OpenEdge runtime.
-Flutter templates pass `flutter analyze` in CI; ABL templates pass a structural lint (statements, blocks, strings, include braces, `USING` order).
+Flutter templates pass `flutter analyze` in CI with no errors or warnings (they import the classic
+`package:flutter/material.dart`; Flutter 3.47+ suggests `package:material_ui/material_ui.dart`, so switch that import if you
+are on a newer Flutter). ABL templates pass a structural lint (statements, blocks, strings, include braces, `USING` order).
 Both are marked `"untested": true`, and search results say so. Please report any problems you find.
 
 **Escaping is tested for every language that has a checker:** each template is filled with hostile values

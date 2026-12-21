@@ -39,7 +39,9 @@ Measured numbers are in the README (Benchmarks) and `benchmarks/results.json`; t
   longer uses GNU-only `xargs -r`.
 - Universal skeletons have `BODY:` / `VARS:` / `RETURNS:` comments listing exactly what is in scope.
 - Learned templates start with a `VARS:` / `RETURNS:` comment block.
-- Dart templates are verified (GitHub CI ran them).
+- Dart templates are verified (GitHub CI runs them and `dart analyze`); Flutter templates pass `flutter analyze`
+  with no errors or warnings. They keep `package:flutter/material.dart` for compatibility; Flutter 3.47+ reports it
+  as deprecated (info) in favor of `package:material_ui`.
 
 ### Validation
 - `scripts/check_runtimes.py`: checks all 19 runtimes and their versions, prints install commands.

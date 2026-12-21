@@ -48,7 +48,7 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
-    final seed = Color(int.parse('FF' + {{seed_color|q}}, radix: 16));
+    final seed = Color(int.parse('FF' {{seed_color|q}}, radix: 16));
     return MaterialApp(
       title: {{title|q}},
       debugShowCheckedModeBanner: false,
