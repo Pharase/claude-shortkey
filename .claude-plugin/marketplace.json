@@ -1,0 +1,12 @@
+{
+  "name": "claude-shortkey",
+  "owner": { "name": "Pharase" },
+  "plugins": [
+    {
+      "name": "claude-shortkey",
+      "source": "./",
+      "description": "Template-based code runner that cuts Claude's output tokens for common scripts.",
+      "version": "0.1.0"
+    }
+  ]
+}

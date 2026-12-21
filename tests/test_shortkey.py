@@ -1,0 +1,226 @@
+"""End-to-end tests: talk to the MCP server over stdio like Claude would.
+
+Run:  python3 -m unittest discover -s tests -v
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SERVER = ROOT / "server" / "shortkey.py"
+sys.path.insert(0, str(ROOT / "server"))
+import shortkey  # noqa: E402
+
+
+class Client:
+    def __init__(self, env):
+        self.p = subprocess.Popen([sys.executable, str(SERVER)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  text=True, env=env, cwd=env["WORK"])
+        self.n = 0
+
+    def rpc(self, method, params=None, notify=False):
+        msg = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        if not notify:
+            self.n += 1
+            msg["id"] = self.n
+        self.p.stdin.write(json.dumps(msg) + "\n")
+        self.p.stdin.flush()
+        if notify:
+            return None
+        return json.loads(self.p.stdout.readline())
+
+    def call(self, name, **args):
+        r = self.rpc("tools/call", {"name": name, "arguments": args})["result"]
+        return r["content"][0]["text"], r["isError"]
+
+    def close(self):
+        self.p.stdin.close()
+        self.p.wait(timeout=5)
+
+
+class FakeModel(BaseHTTPRequestHandler):
+    """OpenAI-compatible endpoint that returns a fixed template."""
+    reply = (
+        '{"id": "gen-hello", "lang": "python", "desc": "Greet someone", '
+        '"tags": ["hello", "greet"], "vars": {"name": {"default": "world"}}}\n'
+        "---\n```python\nprint('hello, ' + {{name|q}})\n```\n"
+    )
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        body = json.dumps({"choices": [{"message": {"content": self.reply}}]}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+class ShortkeyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        cls.work = cls.tmp / "work"
+        cls.work.mkdir()
+        (cls.work / "data.csv").write_text("name,age,city\nann,31,Paris\nbob,25,Rome\ncy,40,Paris\n")
+        (cls.work / "data.json").write_text(json.dumps({"items": [{"id": 1, "name": "a"}, {"id": 2, "name": "b"}]}))
+        (cls.work / "input.txt").write_text("contact ann@x.com or bob@y.org\nERROR disk full\nann@x.com again\n")
+        (cls.work / "my file.txt").write_text("x")
+        cls.httpd = HTTPServer(("127.0.0.1", 0), FakeModel)
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+        env = dict(os.environ, SHORTKEY_HOME=str(cls.tmp / "home"), WORK=str(cls.work),
+                   SHORTKEY_PROVIDER="openai",
+                   SHORTKEY_API_URL=f"http://127.0.0.1:{cls.httpd.server_port}/v1/chat/completions")
+        cls.c = Client(env)
+        r = cls.c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                     "clientInfo": {"name": "test", "version": "0"}})
+        assert r["result"]["serverInfo"]["name"] == "claude-shortkey"
+        cls.c.rpc("notifications/initialized", notify=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.c.close()
+        cls.httpd.shutdown()
+        shutil.rmtree(cls.tmp)
+
+    # --- protocol
+    def test_tools_list(self):
+        tools = self.c.rpc("tools/list")["result"]["tools"]
+        self.assertEqual({t["name"] for t in tools},
+                         {"shortkey_find", "shortkey_run", "shortkey_show", "shortkey_save",
+                          "shortkey_generate", "shortkey_stats"})
+        self.assertTrue(all("fn" not in t for t in tools))
+
+    def test_unknown_method(self):
+        self.assertEqual(self.c.rpc("nope/nope")["error"]["code"], -32601)
+
+    # --- find
+    def test_find(self):
+        text, err = self.c.call("shortkey_find", task="summarize csv file", lang="py")
+        self.assertFalse(err)
+        self.assertTrue(text.startswith("py-csv-summary"), text)
+        text, _ = self.c.call("shortkey_find", task="fetch json from api", lang="node")
+        self.assertTrue(text.startswith("js-fetch-json"), text)
+        text, _ = self.c.call("shortkey_find", task="quantum teleport", lang="python")
+        self.assertIn("no template", text)
+
+    # --- run real templates offline
+    def run_ok(self, tid, **kw):
+        text, err = self.c.call("shortkey_run", id=tid, **kw)
+        self.assertFalse(err, text)
+        self.assertIn("exit 0", text, text)
+        return text
+
+    def test_run_csv(self):
+        t = self.run_ok("py-csv-summary")
+        self.assertIn("rows: 3", t)
+        self.assertIn("age: numeric", t)
+
+    def test_run_json_query(self):
+        self.assertIn('"b"', self.run_ok("py-json-query", vars={"query": "items.*.name"}))
+
+    def test_run_regex_and_grep_and_words(self):
+        self.assertIn("3 matches, 2 unique", self.run_ok("py-regex-extract"))
+        self.assertIn("1 matching lines", self.run_ok("js-grep-lines"))
+        self.assertIn("words=", self.run_ok("py-word-freq"))
+
+    def test_run_sqlite(self):
+        t = self.run_ok("py-sqlite-query", vars={"rows": [["apple", 3], ["pear", 5]]})
+        self.assertIn("inserted 2 rows", t)
+        self.assertIn("pear", t)
+
+    def test_run_rename_dry(self):
+        self.assertIn("would rename: my file.txt -> my_file.txt", self.run_ok("py-batch-rename"))
+        self.assertTrue((self.work / "my file.txt").exists())
+
+    def test_run_shell(self):
+        self.assertIn("files >=", self.run_ok("sh-find-large", vars={"min_size": "0k"}))
+        sub = self.work / "proj"
+        sub.mkdir(exist_ok=True)
+        (sub / "a.txt").write_text("a")
+        self.assertIn("created", self.run_ok("sh-backup-dir", vars={"src": "proj", "dest": "bk"}))
+
+    def test_run_cli_help(self):
+        self.assertIn("usage: mytool", self.run_ok("py-cli-skeleton"))
+
+    def test_server_not_autorun(self):
+        text, err = self.c.call("shortkey_run", id="py-http-server", vars={"port": 9123})
+        self.assertFalse(err)
+        self.assertIn("not run. start with", text)
+
+    def test_errors(self):
+        text, err = self.c.call("shortkey_run", id="nope")
+        self.assertTrue(err)
+        text, err = self.c.call("shortkey_run", id="py-find-files", vars={"limit": "lots"})
+        self.assertTrue(err)
+        self.assertIn("must be int", text)
+
+    # --- save / show / generate / stats
+    def test_save_show(self):
+        tpl = ('{"id": "py-add", "lang": "py", "desc": "add two numbers", "tags": ["add", "sum"],'
+               ' "vars": {"a": {"type": "int"}, "b": {"default": 2, "type": "int"}}}\n---\nprint({{a}} + {{b}})\n')
+        text, err = self.c.call("shortkey_save", template=tpl)
+        self.assertFalse(err, text)
+        self.assertIn("a*", text)  # required var marked
+        text, err = self.c.call("shortkey_run", id="py-add")
+        self.assertTrue(err)
+        self.assertIn("missing required vars: a", text)
+        self.assertIn("\n42", self.run_ok("py-add", vars={"a": 40}))
+        text, _ = self.c.call("shortkey_show", id="py-add")
+        self.assertIn("print(", text)
+        bad = '{"id": "py-bad", "lang": "py", "vars": {}}\n---\nprint({{x}})\n'
+        text, err = self.c.call("shortkey_save", template=bad)
+        self.assertTrue(err)
+        self.assertIn("not declared", text)
+
+    def test_generate_via_fake_model(self):
+        text, err = self.c.call("shortkey_generate", task="say hello", lang="python")
+        self.assertFalse(err, text)
+        self.assertIn("gen-hello", text)
+        self.assertIn("hello, Nok", self.run_ok("gen-hello", vars={"name": "Nok"}))
+
+    def test_stats(self):
+        self.run_ok("py-csv-summary")
+        text, _ = self.c.call("shortkey_stats")
+        self.assertIn("runs:", text)
+
+
+class TemplateLibraryTest(unittest.TestCase):
+    """Every built-in template must parse, render with defaults, and be valid syntax."""
+
+    def test_all_templates_valid(self):
+        tpls = {}
+        for f in sorted((ROOT / "templates").glob("*.tpl")):
+            t = shortkey.parse_template(f.read_text(), str(f))
+            self.assertEqual(f.stem, t["id"], "file name must equal id")
+            tpls[t["id"]] = t
+        self.assertGreaterEqual(len(tpls), 10)
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            for tid, t in tpls.items():
+                code, _ = shortkey.render(t, {})
+                path = tmp / f"{tid}.{shortkey.EXT[t['lang']]}"
+                path.write_text(code)
+                check = {"python": [sys.executable, "-m", "py_compile", str(path)],
+                         "javascript": ["node", "--check", str(path)],
+                         "bash": ["bash", "-n", str(path)],
+                         "go": ["gofmt", "-e", str(path)]}.get(t["lang"])
+                if check and shutil.which(check[0]):
+                    r = subprocess.run(check, capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, f"{tid}: {r.stderr}")
+        finally:
+            shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    unittest.main()

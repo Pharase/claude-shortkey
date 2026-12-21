@@ -1,0 +1,10 @@
+{
+  "name": "claude-shortkey",
+  "version": "0.1.0",
+  "description": "Save output tokens: Claude sends a tiny task + language, gets a code template, fills only the variables, and the plugin writes and runs the code.",
+  "author": { "name": "Pharase" },
+  "homepage": "https://github.com/Pharase/claude-shortkey",
+  "repository": "https://github.com/Pharase/claude-shortkey",
+  "license": "MIT",
+  "keywords": ["tokens", "templates", "codegen", "mcp", "cost", "snippets"]
+}

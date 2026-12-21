@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+shortkey_out/
+*.db
+.DS_Store
