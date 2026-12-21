@@ -8,7 +8,7 @@
   "overall": {
     "templates": 166,
     "output_saving_pct": 73.4,
-    "cost_saving_pct": 62.7,
+    "cost_saving_pct": 62.6,
     "tool_definitions_tokens": 758
   },
   "languages": {
@@ -21,12 +21,12 @@
       "cost_saving_pct": 55.4,
       "search_top1_pct": 100,
       "universal_boilerplate_tokens": 190,
-      "search_ms": 0.09,
+      "search_ms": 0.08,
       "render_ms": 0.004,
-      "trace_ms": 0.02,
+      "trace_ms": 0.04,
       "run_ok": "9/9",
       "cold_run_s": 0.03,
-      "warm_run_s": 0.03
+      "warm_run_s": 0.02
     },
     "javascript": {
       "templates": 3,
@@ -37,11 +37,11 @@
       "cost_saving_pct": 49.7,
       "search_top1_pct": 100,
       "universal_boilerplate_tokens": 158,
-      "search_ms": 0.09,
-      "render_ms": 0.008,
-      "trace_ms": 0.03,
+      "search_ms": 0.06,
+      "render_ms": 0.006,
+      "trace_ms": 0.07,
       "run_ok": "2/2",
-      "cold_run_s": 0.01,
+      "cold_run_s": 0.02,
       "warm_run_s": 0.01
     },
     "typescript": {
@@ -53,9 +53,9 @@
       "cost_saving_pct": 40.7,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 175,
-      "search_ms": 0.09,
+      "search_ms": 0.07,
       "render_ms": 0.005,
-      "trace_ms": 0.02,
+      "trace_ms": 0.05,
       "run_ok": "9/9",
       "cold_run_s": 0.01,
       "warm_run_s": 0.01
@@ -70,10 +70,10 @@
       "search_top1_pct": 100,
       "universal_boilerplate_tokens": 112,
       "search_ms": 0.07,
-      "render_ms": 0.004,
-      "trace_ms": 0.04,
+      "render_ms": 0.005,
+      "trace_ms": 0.07,
       "run_ok": "2/2",
-      "cold_run_s": 0.01,
+      "cold_run_s": 0.02,
       "warm_run_s": 0.01
     },
     "go": {
@@ -87,10 +87,10 @@
       "universal_boilerplate_tokens": 182,
       "search_ms": 0.04,
       "render_ms": 0.004,
-      "trace_ms": 0.02,
+      "trace_ms": 0.04,
       "run_ok": "1/1",
-      "cold_run_s": 0.5,
-      "warm_run_s": 0.11
+      "cold_run_s": 0.74,
+      "warm_run_s": 0.1
     },
     "ruby": {
       "templates": 10,
@@ -101,9 +101,9 @@
       "cost_saving_pct": 30.0,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 140,
-      "search_ms": 0.08,
+      "search_ms": 0.09,
       "render_ms": 0.005,
-      "trace_ms": 0.02,
+      "trace_ms": 0.03,
       "run_ok": "9/9",
       "cold_run_s": 0.06,
       "warm_run_s": 0.06
@@ -117,9 +117,9 @@
       "cost_saving_pct": 37.2,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 181,
-      "search_ms": 0.07,
-      "render_ms": 0.006,
-      "trace_ms": 0.04,
+      "search_ms": 0.08,
+      "render_ms": 0.007,
+      "trace_ms": 0.03,
       "run_ok": "9/9",
       "cold_run_s": 0.02,
       "warm_run_s": 0.02
@@ -133,11 +133,11 @@
       "cost_saving_pct": 70.4,
       "search_top1_pct": 80,
       "universal_boilerplate_tokens": 208,
-      "search_ms": 0.14,
-      "render_ms": 0.009,
+      "search_ms": 0.09,
+      "render_ms": 0.005,
       "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 0.4,
+      "cold_run_s": 0.38,
       "warm_run_s": 0.0
     },
     "java": {
@@ -149,12 +149,12 @@
       "cost_saving_pct": 68.1,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 242,
-      "search_ms": 0.08,
-      "render_ms": 0.007,
-      "trace_ms": 0.06,
+      "search_ms": 0.07,
+      "render_ms": 0.005,
+      "trace_ms": 0.03,
       "run_ok": "9/9",
-      "cold_run_s": 0.89,
-      "warm_run_s": 0.1
+      "cold_run_s": 0.73,
+      "warm_run_s": 0.08
     },
     "csharp": {
       "templates": 10,
@@ -165,12 +165,12 @@
       "cost_saving_pct": 50.3,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 170,
-      "search_ms": 0.13,
-      "render_ms": 0.009,
-      "trace_ms": 0.04,
+      "search_ms": 0.09,
+      "render_ms": 0.005,
+      "trace_ms": 0.02,
       "run_ok": "9/9",
-      "cold_run_s": 0.48,
-      "warm_run_s": 0.44
+      "cold_run_s": 0.43,
+      "warm_run_s": 0.38
     },
     "c": {
       "templates": 10,
@@ -181,9 +181,9 @@
       "cost_saving_pct": 79.1,
       "search_top1_pct": 80,
       "universal_boilerplate_tokens": 234,
-      "search_ms": 0.12,
-      "render_ms": 0.01,
-      "trace_ms": 0.04,
+      "search_ms": 0.08,
+      "render_ms": 0.005,
+      "trace_ms": 0.03,
       "run_ok": "9/9",
       "cold_run_s": 0.07,
       "warm_run_s": 0.0
@@ -198,10 +198,10 @@
       "search_top1_pct": 80,
       "universal_boilerplate_tokens": 267,
       "search_ms": 0.07,
-      "render_ms": 0.007,
-      "trace_ms": 0.04,
+      "render_ms": 0.006,
+      "trace_ms": 0.03,
       "run_ok": "9/9",
-      "cold_run_s": 0.86,
+      "cold_run_s": 0.84,
       "warm_run_s": 0.0
     },
     "powershell": {
@@ -215,10 +215,10 @@
       "universal_boilerplate_tokens": 173,
       "search_ms": 0.09,
       "render_ms": 0.004,
-      "trace_ms": 0.02,
+      "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 0.5,
-      "warm_run_s": 0.45
+      "cold_run_s": 0.45,
+      "warm_run_s": 0.43
     },
     "r": {
       "templates": 10,
@@ -229,11 +229,11 @@
       "cost_saving_pct": 21.7,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 158,
-      "search_ms": 0.11,
-      "render_ms": 0.005,
-      "trace_ms": 0.02,
+      "search_ms": 0.16,
+      "render_ms": 0.009,
+      "trace_ms": 0.05,
       "run_ok": "10/10",
-      "cold_run_s": 0.17,
+      "cold_run_s": 0.18,
       "warm_run_s": 0.17
     },
     "lua": {
@@ -245,8 +245,8 @@
       "cost_saving_pct": 58.1,
       "search_top1_pct": 100,
       "universal_boilerplate_tokens": 178,
-      "search_ms": 0.1,
-      "render_ms": 0.008,
+      "search_ms": 0.07,
+      "render_ms": 0.006,
       "trace_ms": 0.06,
       "run_ok": "10/10",
       "cold_run_s": 0.0,
@@ -261,25 +261,25 @@
       "cost_saving_pct": 47.4,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 162,
-      "search_ms": 0.11,
-      "render_ms": 0.008,
-      "trace_ms": 0.06,
+      "search_ms": 0.1,
+      "render_ms": 0.005,
+      "trace_ms": 0.03,
       "run_ok": "9/9",
-      "cold_run_s": 4.54,
-      "warm_run_s": 1.23
+      "cold_run_s": 4.2,
+      "warm_run_s": 1.2
     },
     "dart": {
       "templates": 10,
-      "avg_code_tokens": 184,
+      "avg_code_tokens": 183,
       "avg_out_tokens": 60,
       "avg_in_tokens": 122,
-      "output_saving_pct": 67.1,
-      "cost_saving_pct": 53.8,
+      "output_saving_pct": 67.0,
+      "cost_saving_pct": 53.6,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 188,
-      "search_ms": 0.15,
-      "render_ms": 0.008,
-      "trace_ms": 0.06,
+      "search_ms": 0.07,
+      "render_ms": 0.005,
+      "trace_ms": 0.03,
       "run_ok": "not run",
       "cold_run_s": null,
       "warm_run_s": null
@@ -289,13 +289,13 @@
       "avg_code_tokens": 504,
       "avg_out_tokens": 63,
       "avg_in_tokens": 163,
-      "output_saving_pct": 87.6,
+      "output_saving_pct": 87.5,
       "cost_saving_pct": 81.1,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 256,
+      "universal_boilerplate_tokens": 255,
       "search_ms": 0.06,
       "render_ms": 0.007,
-      "trace_ms": 0.04,
+      "trace_ms": 0.03,
       "run_ok": "not run",
       "cold_run_s": null,
       "warm_run_s": null
@@ -309,8 +309,8 @@
       "cost_saving_pct": 74.6,
       "search_top1_pct": 90,
       "universal_boilerplate_tokens": 124,
-      "search_ms": 0.07,
-      "render_ms": 0.006,
+      "search_ms": 0.06,
+      "render_ms": 0.005,
       "trace_ms": 0.03,
       "run_ok": "not run",
       "cold_run_s": null,
@@ -318,20 +318,20 @@
     }
   },
   "overhead": {
-    "find_ms": 0.1,
-    "render_ms": 0.496,
-    "trace_ms": 0.027,
-    "hook_learn_ms": 43.3,
-    "hook_match_ms": 43.8,
-    "hook_work_ms": 1.369,
+    "find_ms": 0.084,
+    "render_ms": 0.291,
+    "trace_ms": 0.019,
+    "hook_learn_ms": 41.2,
+    "hook_match_ms": 39.0,
+    "hook_work_ms": 1.142,
     "compile_warm_s": {
       "rs": 0.002,
-      "c": 0.006,
-      "cpp": 0.003,
-      "java": 0.084
+      "c": 0.008,
+      "cpp": 0.004,
+      "java": 0.076
     },
     "js_ts_run_s": {
-      "js-grep-lines": 0.009,
+      "js-grep-lines": 0.007,
       "ts-word-freq": 0.007
     }
   }
