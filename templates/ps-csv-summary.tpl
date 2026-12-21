@@ -1,6 +1,7 @@
 {
   "id": "ps-csv-summary",
   "lang": "powershell",
+  "family": "csv-summary",
   "desc": "PowerShell: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

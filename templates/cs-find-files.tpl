@@ -1,6 +1,7 @@
 {
   "id": "cs-find-files",
   "lang": "csharp",
+  "family": "find-files",
   "desc": "C#: find files by extension and minimum size, largest first",
   "tags": [
     "find",

@@ -70,7 +70,7 @@ EXT = {"python": "py", "javascript": "mjs", "typescript": "mts", "bash": "sh", "
        "abl": "p", "dart": "dart", "flutter": "dart"}
 NO_AUTORUN_LANGS = {"flutter"}  # apps that need a device/emulator
 
-PH = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|\s*([a-z]+)\s*)?\}\}")
+PH = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|\s*([a-z0-9]+)\s*)?\}\}")
 
 
 def log(*a):
@@ -108,6 +108,7 @@ def parse_template(text, source=""):
     undeclared = used - set(vars_)
     if undeclared:
         raise ValueError(f"placeholders not declared in vars: {sorted(undeclared)}")
+    meta.setdefault("family", meta["id"].split("-", 1)[-1] if not meta["id"].startswith("auto-") else meta["id"])
     meta["body"] = body
     meta["source"] = source
     return meta
@@ -154,7 +155,8 @@ def get_index():
     """The search index, rebuilt whenever a template file or the usage stats change."""
     sig = _signature()
     if sig != _INDEX["sig"]:
-        _INDEX["index"] = indexer.TemplateIndex(load_templates(), load_stats().get("by_template", {}),
+        searchable = {k: v for k, v in load_templates().items() if not v.get("universal")}
+        _INDEX["index"] = indexer.TemplateIndex(searchable, load_stats().get("by_template", {}),
                                                 min_score=float(os.environ.get("SHORTKEY_MIN_SCORE", "2.5")))
         _INDEX["sig"] = sig
     return _INDEX["index"]
@@ -210,6 +212,10 @@ def apply_filter(v, f, lang=""):
         return json.dumps(v)
     if f == "jsonq":    # JSON text inside a string literal, for json.loads(...)
         return quote_for(lang, json.dumps(v))
+    m = re.fullmatch(r"indent(\d+|tab)", f)
+    if m:               # indent every line after the first, for multi-line code in a block
+        pad = "\t" if m.group(1) == "tab" else " " * int(m.group(1))
+        return s.replace("\n", "\n" + pad)
     if f == "upper":
         return s.upper()
     if f == "lower":
@@ -308,10 +314,27 @@ def add_stats(tpl_id, chars_saved):
 
 # ---------------------------------------------------------------- tools
 
+def record_handwritten(tid):
+    """Count code that Claude wrote by hand although a template existed (shown in stats)."""
+    st = load_stats()
+    st.setdefault("handwritten", {})
+    st["handwritten"][tid] = st["handwritten"].get(tid, 0) + 1
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        STATS_FILE.write_text(json.dumps(st))
+    except OSError:
+        pass
+
+
 def t_find(args):
     task = args.get("task", "")
     lang = norm_lang(args.get("lang", ""))
     hits = get_index().search(task, lang, top_k=int(args.get("limit", 3)))
+    if lang and (not hits or all(note for _, _, note in hits)):
+        tpls = load_templates()
+        if universal_for(lang, tpls):
+            ref = hits[0][1]["id"] if hits else None
+            return universal_hint(lang, tpls, f"no '{task}' template in {lang}", port_from=ref)
     if not hits:
         return (f"no template for '{task}'" + (f" in {lang}" if lang else "") +
                 ". Options: shortkey_generate, or write the code yourself and shortkey_save it "
@@ -332,6 +355,16 @@ def t_run(args):
         raise ValueError(f"unknown template '{tid}'. Use shortkey_find.")
     tpl = tpls[tid]
     values = args.get("vars") or {}
+    to = norm_lang(args.get("to_lang", ""))
+    note = ""
+    if to and to != tpl["lang"]:
+        target = family_members(tpl["family"], tpls).get(to)
+        if not target:
+            return universal_hint(to, tpls, f"no {tpl['family']} template in {to}", port_from=tid)
+        dropped = sorted(set(values) - set(target["vars"]))
+        values = {k: v for k, v in values.items() if k in target["vars"]}
+        note = f"converted {tid} -> {target['id']}" + (f" (no equivalent for: {', '.join(dropped)})" if dropped else "")
+        tpl, tid = target, target["id"]
     code, unknown = render(tpl, values)
 
     cwd = Path(args.get("cwd") or os.getcwd()).expanduser()
@@ -348,7 +381,8 @@ def t_run(args):
 
     request_chars = len(json.dumps(values)) + len(tid)
     add_stats(tid, len(code) - request_chars)
-    msg = [f"wrote {path} ({len(code)} chars; ~{max(0, len(code) - request_chars) // 4} tokens not written by Claude)"]
+    msg = ([note] if note else []) + [
+        f"wrote {path} ({len(code)} chars; ~{max(0, len(code) - request_chars) // 4} tokens not written by Claude)"]
     if unknown:
         msg.append(f"warning: ignored unknown vars {unknown}")
     if args.get("show_code"):
@@ -504,7 +538,10 @@ def t_stats(args):
     return (f"runs: {st['runs']} | code chars Claude did not write: {st['chars_saved']} "
             f"(~{st['chars_saved'] // 4} output tokens)\n"
             f"templates available: {len(load_templates())}\n"
-            "top: " + (", ".join(f"{k}×{v}" for k, v in top) or "-"))
+            "top: " + (", ".join(f"{k}×{v}" for k, v in top) or "-")
+            + ("\nwritten by hand although a template existed: "
+               + ", ".join(f"{k}×{v}" for k, v in sorted(st["handwritten"].items(), key=lambda x: -x[1])[:5])
+               if st.get("handwritten") else ""))
 
 
 TOOLS = [
@@ -524,6 +561,7 @@ TOOLS = [
          "cwd": {"type": "string", "description": "working dir (default server cwd)"},
          "run": {"type": "boolean", "description": "default: true unless template is a server"},
          "args": {"type": "array", "items": {"type": "string"}},
+         "to_lang": {"type": "string", "description": "run the same task's template in another language"},
          "timeout": {"type": "integer"},
          "show_code": {"type": "boolean", "default": False}}, "required": ["id"]},
      "fn": t_run},
@@ -548,6 +586,206 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}},
      "fn": t_stats},
 ]
+# ---------------------------------------------------------------- trace / families
+
+def unquote_for(lang, lit):
+    """Inverse of quote_for: the value of a string literal written in `lang`."""
+    if lang == "powershell":
+        return lit[1:-1].replace("''", "'")
+    if lang == "bash":
+        parts = shlex.split(lit)
+        return parts[0] if parts else ""
+    if lang == "abl":
+        inner, out, i = lit[1:-1], [], 0
+        while i < len(inner):
+            if inner[i] == "~" and i + 1 < len(inner):
+                out.append({"n": "\n", "t": "\t", "r": "\r"}.get(inner[i + 1], inner[i + 1]))
+                i += 2
+            else:
+                out.append(inner[i])
+                i += 1
+        return "".join(out)
+    t = lit
+    if lang in ("php", "kotlin", "dart", "flutter"):
+        t = re.sub(r"(?<!\\)((?:\\\\)*)\\\$", lambda m: m.group(1) + "$", t)
+    if lang == "ruby":
+        t = re.sub(r"(?<!\\)((?:\\\\)*)\\#", lambda m: m.group(1) + "#", t)
+    if lang in ("rust", "php"):
+        t = re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda m: "\\u%04x" % int(m.group(1), 16), t)
+    if lang == "lua":
+        t = re.sub(r"(?<!\\)((?:\\\\)*)\\(\d{3})", lambda m: m.group(1) + "\\u%04x" % int(m.group(2)), t)
+    return json.loads(t)
+
+
+def _literal_re(lang, filt, vtype):
+    if filt in ("q", "jsonq"):
+        if lang == "powershell":
+            return r"'(?:[^']|'')*'"
+        if lang == "bash":
+            filt = "sh"
+        elif lang == "abl":
+            return r'"(?:[^"~]|~.)*"'
+        else:
+            return r'"(?:[^"\\]|\\.)*"'
+    if filt == "sh":
+        return r"""(?:'[^']*'(?:"'"'[^']*')*|[\w@%+=:,./-]+)"""
+    if filt == "json":
+        return r'(?:null|true|false|-?\d[\d.eE+-]*|"(?:[^"\\]|\\.)*"|\[[^\n]*?\]|\{[^\n]*?\})'
+    if vtype == "int":
+        return r"-?\d+"
+    if vtype == "float":
+        return r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+    return r"[^\n]+?"
+
+
+def _trace_pattern(tpl):
+    """Compile the template body into a regex whose groups capture each placeholder."""
+    if "_trace_re" in tpl:
+        return tpl["_trace_re"], tpl["_trace_groups"]
+    body, out, groups, seen, pos = tpl["body"].strip(), [], [], {}, 0
+
+    def lit(text):
+        return "".join(r"\s+" if t.isspace() else re.escape(t) for t in re.split(r"(\s+)", text) if t)
+
+    for m in PH.finditer(body):
+        out.append(lit(body[pos:m.start()]))
+        name, filt = m.group(1), m.group(2) or ""
+        key = (name, filt)
+        if key in seen:
+            out.append(f"(?P={seen[key]})")
+        else:
+            g = f"g{len(groups)}"
+            seen[key] = g
+            groups.append((g, name, filt))
+            out.append(f"(?P<{g}>{_literal_re(tpl['lang'], filt, tpl['vars'][name].get('type'))})")
+        pos = m.end()
+    out.append(lit(body[pos:]))
+    rx = re.compile(r"\s*" + "".join(out) + r"\s*", re.S)
+    tpl["_trace_re"], tpl["_trace_groups"] = rx, groups
+    return rx, groups
+
+
+def _decode(tpl, filt, name, raw):
+    vtype = tpl["vars"][name].get("type")
+    if filt == "q":
+        return unquote_for(tpl["lang"], raw)
+    if filt == "sh":
+        return unquote_for("bash", raw)
+    if filt == "jsonq":
+        return json.loads(unquote_for(tpl["lang"], raw))
+    if filt == "json":
+        return json.loads(raw)
+    if vtype == "int":
+        return int(raw)
+    if vtype == "float":
+        return float(raw)
+    return raw
+
+
+def _skeleton(code, lang):
+    pieces, _ = learn.split_literals(code, lang)
+    return re.findall(r"[A-Za-z_]\w*|[^\sA-Za-z_\w]", " ".join(pieces))
+
+
+def trace_code(code, lang="", templates=None):
+    """Find which template `code` came from.
+    Returns None or {"tpl", "kind": "exact"|"edited", "vars", "similarity"}."""
+    templates = templates if templates is not None else load_templates()
+    lang = norm_lang(lang)
+    cands = [t for t in templates.values() if not t.get("universal") and (not lang or t["lang"] == lang)]
+    for t in cands:
+        rx, groups = _trace_pattern(t)
+        m = rx.fullmatch(code)
+        if not m:
+            continue
+        try:
+            values = {}
+            for g, name, filt in groups:
+                values.setdefault(name, _decode(t, filt, name, m.group(g)))
+        except (ValueError, KeyError):
+            continue
+        return {"tpl": t, "kind": "exact", "vars": values, "similarity": 1.0}
+    # edited code: compare token skeletons (literals removed)
+    import difflib
+    best, best_r = None, 0.0
+    for t in cands:
+        try:
+            ref, _ = render(t, {})
+        except ValueError:
+            continue
+        a, b = _skeleton(code, t["lang"]), _skeleton(ref, t["lang"])
+        if not a or not b or min(len(a), len(b)) / max(len(a), len(b)) < 0.6:
+            continue
+        r = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+        if r > best_r:
+            best, best_r = t, r
+    if best and best_r >= float(os.environ.get("SHORTKEY_TRACE_MIN", "0.8")):
+        return {"tpl": best, "kind": "edited", "vars": {}, "similarity": round(best_r, 3)}
+    return None
+
+
+def family_members(family, templates=None):
+    templates = templates if templates is not None else load_templates()
+    return {t["lang"]: t for t in templates.values() if t.get("family") == family and not t.get("universal")}
+
+
+def universal_for(lang, templates=None):
+    templates = templates if templates is not None else load_templates()
+    return next((t for t in templates.values() if t.get("universal") and t["lang"] == norm_lang(lang)), None)
+
+
+def universal_hint(lang, templates, reason, port_from=None):
+    u = universal_for(lang, templates)
+    if not u:
+        return f"{reason}. No universal template for {lang} either; write the code yourself."
+    msg = (f"{reason}. Use the universal {lang} skeleton instead: {u['id']} | vars: {var_sig(u)}\n"
+           f"Send only `body` (the core logic; `args` holds the command-line arguments); "
+           f"`imports` and `helpers` are optional. Boilerplate is already there.")
+    if port_from:
+        msg += f"\nLogic to port: shortkey_show {port_from}"
+    return msg
+
+
+def t_trace(args):
+    templates = load_templates()
+    code, lang = args.get("code"), args.get("lang", "")
+    if not code and args.get("path"):
+        p = Path(args["path"]).expanduser()
+        if not p.is_absolute():
+            p = Path(args.get("cwd") or os.getcwd()) / p
+        code = p.read_text(encoding="utf-8")
+        lang = lang or learn.EXT_LANG.get(p.suffix.lower(), "")
+        if p.name.endswith(".main.kts"):
+            lang = lang or "kotlin"
+    if not code:
+        raise ValueError("send code or path")
+    hit = trace_code(code, lang, templates)
+    to = norm_lang(args.get("to_lang", ""))
+    if not hit:
+        msg = "no matching template" + (f" in {norm_lang(lang)}" if lang else "")
+        if to:
+            return universal_hint(to, templates, msg)
+        return msg + ". If this code will come back, shortkey_save it as a template."
+    t = hit["tpl"]
+    sib = family_members(t["family"], templates)
+    vals = ", ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in hit["vars"].items())
+    lines = [f"match: {t['id']} [{t['lang']}] family {t['family']} "
+             + ("(exact)" if hit["kind"] == "exact" else f"(edited, similarity {hit['similarity']})")]
+    if vals:
+        lines.append(f"vars: {vals}")
+    lines.append("same family in: " + (", ".join(sorted(l for l in sib if l != t["lang"])) or "no other language"))
+    if to:
+        target = sib.get(to)
+        if target:
+            keep = {k: v for k, v in hit["vars"].items() if k in target["vars"]}
+            dropped = sorted(set(hit["vars"]) - set(keep))
+            lines.append(f"to {to}: shortkey_run " + json.dumps({"id": target["id"], "vars": keep}, ensure_ascii=False)
+                         + (f"  (no equivalent for: {', '.join(dropped)})" if dropped else ""))
+        else:
+            lines.append(universal_hint(to, templates, f"no {t['family']} template in {to}", port_from=t["id"]))
+    return "\n".join(lines)
+
+
 def t_learn(args):
     action = args.get("action", "list")
     if action == "list":
@@ -559,6 +797,13 @@ def t_learn(args):
     raise ValueError("action must be list, forget or promote")
 
 
+TOOLS.append(
+    {"name": "shortkey_trace",
+     "description": "Trace code (or a file) back to its template: id, family, filled-in vars, other languages. With to_lang: the call to convert it.",
+     "inputSchema": {"type": "object", "properties": {
+         "code": {"type": "string"}, "path": {"type": "string"}, "cwd": {"type": "string"},
+         "lang": {"type": "string"}, "to_lang": {"type": "string"}}},
+     "fn": t_trace})
 TOOLS.append(
     {"name": "shortkey_learn",
      "description": "Templates learned from code you write/run often. list | forget <id> | promote <fingerprint>.",

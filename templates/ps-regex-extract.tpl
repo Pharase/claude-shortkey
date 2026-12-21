@@ -1,6 +1,7 @@
 {
   "id": "ps-regex-extract",
   "lang": "powershell",
+  "family": "regex-extract",
   "desc": "PowerShell: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

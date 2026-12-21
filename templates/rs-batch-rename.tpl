@@ -1,6 +1,7 @@
 {
   "id": "rs-batch-rename",
   "lang": "rust",
+  "family": "batch-rename",
   "desc": "Rust: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

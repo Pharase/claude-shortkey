@@ -1,6 +1,7 @@
 {
   "id": "rb-batch-rename",
   "lang": "ruby",
+  "family": "batch-rename",
   "desc": "Ruby: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

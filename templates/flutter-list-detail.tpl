@@ -1,6 +1,7 @@
 {
   "id": "flutter-list-detail",
   "lang": "flutter",
+  "family": "list-detail",
   "desc": "Flutter: list screen that opens a detail screen for each item (navigation)",
   "tags": [
     "flutter",

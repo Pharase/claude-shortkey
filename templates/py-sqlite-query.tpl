@@ -1,6 +1,7 @@
 {
   "id": "py-sqlite-query",
   "lang": "python",
+  "family": "sqlite-query",
   "desc": "SQLite: create table if missing, optionally insert rows, run a query and print a table",
   "tags": ["sqlite", "sql", "database", "db", "query", "table", "insert", "crud", "select"],
   "vars": {

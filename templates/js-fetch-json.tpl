@@ -1,6 +1,7 @@
 {
   "id": "js-fetch-json",
   "lang": "javascript",
+  "family": "http-get",
   "desc": "Node fetch a URL (GET/POST JSON) and print status and pretty body",
   "tags": ["http", "fetch", "get", "post", "request", "api", "json", "url", "node"],
   "vars": {

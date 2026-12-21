@@ -158,7 +158,7 @@ class TemplateIndex:
                 qt = trigrams(t)
                 best = sorted(((jaccard(qt, vt), v) for v, vt in self.vocab_tri.items()), reverse=True)[:2]
                 for sim, v in best:
-                    if sim >= 0.3:
+                    if sim >= 0.5:
                         terms[v] = max(terms.get(v, 0), round(0.8 * sim / 0.6, 3) if sim < 0.6 else 0.8)
                         for s in SYN.get(v, ()):
                             terms[s] = max(terms.get(s, 0), 0.4)

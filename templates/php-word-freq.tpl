@@ -1,6 +1,7 @@
 {
   "id": "php-word-freq",
   "lang": "php",
+  "family": "word-freq",
   "desc": "PHP: word frequency and text stats for a file",
   "tags": [
     "word",

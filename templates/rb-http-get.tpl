@@ -1,6 +1,7 @@
 {
   "id": "rb-http-get",
   "lang": "ruby",
+  "family": "http-get",
   "desc": "Ruby: HTTP GET a URL (net/http) and print status and pretty JSON/body",
   "tags": [
     "http",

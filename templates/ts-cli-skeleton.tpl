@@ -1,6 +1,7 @@
 {
   "id": "ts-cli-skeleton",
   "lang": "typescript",
+  "family": "cli-skeleton",
   "desc": "TypeScript: command-line tool skeleton with node:util parseArgs (--output, --verbose, --help)",
   "tags": [
     "cli",

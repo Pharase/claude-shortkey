@@ -1,6 +1,7 @@
 {
   "id": "r-linear-model",
   "lang": "r",
+  "family": "linear-model",
   "desc": "R: fit a linear regression y ~ x on CSV columns and print coefficients and R-squared",
   "tags": [
     "regression",

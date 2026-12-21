@@ -1,6 +1,7 @@
 {
   "id": "lua-http-get",
   "lang": "lua",
+  "family": "http-get",
   "desc": "Lua: HTTP GET a URL through the curl command; print status and body",
   "tags": [
     "http",

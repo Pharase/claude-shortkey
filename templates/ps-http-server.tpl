@@ -1,6 +1,7 @@
 {
   "id": "ps-http-server",
   "lang": "powershell",
+  "family": "http-server",
   "desc": "PowerShell: JSON HTTP API server (HttpListener) with /health and in-memory GET/POST",
   "tags": [
     "http",

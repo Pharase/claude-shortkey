@@ -1,6 +1,7 @@
 {
   "id": "cs-json-query",
   "lang": "csharp",
+  "family": "json-query",
   "desc": "C#: read a JSON file and print the value at a dotted path (items.0.name, items.*.id)",
   "tags": [
     "json",

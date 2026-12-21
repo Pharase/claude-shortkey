@@ -1,6 +1,7 @@
 {
   "id": "java-batch-rename",
   "lang": "java",
+  "family": "batch-rename",
   "desc": "Java: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

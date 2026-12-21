@@ -1,6 +1,7 @@
 {
   "id": "sh-backup-dir",
   "lang": "bash",
+  "family": "backup-dir",
   "desc": "Back up a folder to a timestamped .tar.gz and keep only the newest N backups",
   "tags": ["backup", "tar", "archive", "compress", "zip", "folder", "directory", "snapshot", "gzip"],
   "vars": {

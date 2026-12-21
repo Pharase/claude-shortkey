@@ -1,6 +1,7 @@
 {
   "id": "cs-http-get",
   "lang": "csharp",
+  "family": "http-get",
   "desc": "C#: HTTP GET a URL with HttpClient and print status and pretty JSON/body",
   "tags": [
     "http",

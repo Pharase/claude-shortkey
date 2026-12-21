@@ -1,6 +1,7 @@
 {
   "id": "php-json-query",
   "lang": "php",
+  "family": "json-query",
   "desc": "PHP: read a JSON file and print the value at a dotted path (items.0.name, items.*.id)",
   "tags": [
     "json",

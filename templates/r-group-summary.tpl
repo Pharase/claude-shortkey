@@ -1,6 +1,7 @@
 {
   "id": "r-group-summary",
   "lang": "r",
+  "family": "group-summary",
   "desc": "R: group a CSV by one column and summarize a numeric column (count, mean, min, max)",
   "tags": [
     "group",

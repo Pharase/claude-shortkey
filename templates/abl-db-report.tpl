@@ -1,6 +1,7 @@
 {
   "id": "abl-db-report",
   "lang": "abl",
+  "family": "db-report",
   "desc": "OpenEdge ABL: dynamic query on any database table (CREATE BUFFER/QUERY) and print chosen fields",
   "tags": [
     "database",

@@ -1,6 +1,7 @@
 {
   "id": "c-grep-lines",
   "lang": "c",
+  "family": "grep-lines",
   "desc": "C (POSIX regex): print lines of a file matching an extended regex with line numbers",
   "tags": [
     "grep",

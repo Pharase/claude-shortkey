@@ -1,6 +1,7 @@
 {
   "id": "c-cli-skeleton",
   "lang": "c",
+  "family": "cli-skeleton",
   "desc": "C: command-line tool skeleton with getopt_long (-o/--output, -v, -h)",
   "tags": [
     "cli",

@@ -1,6 +1,7 @@
 {
   "id": "java-dir-tree",
   "lang": "java",
+  "family": "dir-tree",
   "desc": "Java: print a folder as a tree up to a depth",
   "tags": [
     "tree",

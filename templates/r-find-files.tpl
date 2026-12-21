@@ -1,6 +1,7 @@
 {
   "id": "r-find-files",
   "lang": "r",
+  "family": "find-files",
   "desc": "R: find files by regex name pattern and minimum size, largest first",
   "tags": [
     "find",

@@ -1,6 +1,7 @@
 {
   "id": "ts-http-get",
   "lang": "typescript",
+  "family": "http-get",
   "desc": "TypeScript: fetch a URL and print status and pretty JSON/body",
   "tags": [
     "http",

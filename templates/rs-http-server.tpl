@@ -1,6 +1,7 @@
 {
   "id": "rs-http-server",
   "lang": "rust",
+  "family": "http-server",
   "desc": "Rust (std only): JSON HTTP API server with /health and in-memory GET/POST collection",
   "tags": [
     "http",

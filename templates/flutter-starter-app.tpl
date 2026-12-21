@@ -1,6 +1,7 @@
 {
   "id": "flutter-starter-app",
   "lang": "flutter",
+  "family": "starter-app",
   "desc": "Flutter: Material 3 starter app with an app bar, counter and floating action button",
   "tags": [
     "flutter",

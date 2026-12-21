@@ -1,6 +1,7 @@
 {
   "id": "cpp-http-get",
   "lang": "cpp",
+  "family": "http-get",
   "desc": "C++ (POSIX sockets): HTTP GET an http:// URL and print status and body",
   "tags": [
     "http",

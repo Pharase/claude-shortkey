@@ -1,6 +1,7 @@
 {
   "id": "lua-dir-tree",
   "lang": "lua",
+  "family": "dir-tree",
   "desc": "Lua: print a folder as a tree up to a depth (uses the find command, Unix)",
   "tags": [
     "tree",

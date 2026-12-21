@@ -1,6 +1,7 @@
 {
   "id": "rb-find-files",
   "lang": "ruby",
+  "family": "find-files",
   "desc": "Ruby: find files by glob pattern and minimum size, largest first",
   "tags": [
     "find",

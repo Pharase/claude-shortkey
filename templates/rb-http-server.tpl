@@ -1,6 +1,7 @@
 {
   "id": "rb-http-server",
   "lang": "ruby",
+  "family": "http-server",
   "desc": "Ruby: minimal JSON HTTP API server using only the socket stdlib (/health, GET/POST collection)",
   "tags": [
     "http",

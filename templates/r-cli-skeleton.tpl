@@ -1,6 +1,7 @@
 {
   "id": "r-cli-skeleton",
   "lang": "r",
+  "family": "cli-skeleton",
   "desc": "R: Rscript command-line skeleton with commandArgs (-o, -v, -h)",
   "tags": [
     "cli",

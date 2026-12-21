@@ -1,6 +1,7 @@
 {
   "id": "lua-ini-parse",
   "lang": "lua",
+  "family": "ini-parse",
   "desc": "Lua: parse an INI config file into sections and keys, print or look up a key",
   "tags": [
     "ini",

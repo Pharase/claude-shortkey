@@ -1,6 +1,7 @@
 {
   "id": "ts-word-freq",
   "lang": "typescript",
+  "family": "word-freq",
   "desc": "TypeScript: word frequency and text stats for a file",
   "tags": [
     "word",

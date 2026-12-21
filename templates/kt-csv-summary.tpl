@@ -1,6 +1,7 @@
 {
   "id": "kt-csv-summary",
   "lang": "kotlin",
+  "family": "csv-summary",
   "desc": "Kotlin script: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

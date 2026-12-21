@@ -1,6 +1,7 @@
 {
   "id": "php-batch-rename",
   "lang": "php",
+  "family": "batch-rename",
   "desc": "PHP: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

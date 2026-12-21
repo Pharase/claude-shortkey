@@ -1,6 +1,7 @@
 {
   "id": "cs-batch-rename",
   "lang": "csharp",
+  "family": "batch-rename",
   "desc": "C#: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

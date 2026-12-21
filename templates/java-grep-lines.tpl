@@ -1,6 +1,7 @@
 {
   "id": "java-grep-lines",
   "lang": "java",
+  "family": "grep-lines",
   "desc": "Java: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

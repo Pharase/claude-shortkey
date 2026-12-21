@@ -1,6 +1,7 @@
 {
   "id": "ps-cli-skeleton",
   "lang": "powershell",
+  "family": "cli-skeleton",
   "desc": "PowerShell: script skeleton with a param block (-InputPath, -Output, -Verbose, -Help)",
   "tags": [
     "cli",

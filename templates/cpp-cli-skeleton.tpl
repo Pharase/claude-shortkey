@@ -1,6 +1,7 @@
 {
   "id": "cpp-cli-skeleton",
   "lang": "cpp",
+  "family": "cli-skeleton",
   "desc": "C++: command-line tool skeleton (-o/--output, -v, -h)",
   "tags": [
     "cli",

@@ -1,6 +1,7 @@
 {
   "id": "cpp-find-files",
   "lang": "cpp",
+  "family": "find-files",
   "desc": "C++17: find files by extension and minimum size, largest first",
   "tags": [
     "find",

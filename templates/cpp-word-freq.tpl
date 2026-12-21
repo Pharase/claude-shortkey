@@ -1,6 +1,7 @@
 {
   "id": "cpp-word-freq",
   "lang": "cpp",
+  "family": "word-freq",
   "desc": "C++: word frequency (ASCII letters) and text stats for a file",
   "tags": [
     "word",

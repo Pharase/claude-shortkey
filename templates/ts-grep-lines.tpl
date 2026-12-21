@@ -1,6 +1,7 @@
 {
   "id": "ts-grep-lines",
   "lang": "typescript",
+  "family": "grep-lines",
   "desc": "TypeScript: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

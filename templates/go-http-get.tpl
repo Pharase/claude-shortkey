@@ -1,6 +1,7 @@
 {
   "id": "go-http-get",
   "lang": "go",
+  "family": "http-get",
   "desc": "Go: HTTP GET a URL and print status and body",
   "tags": ["http", "get", "fetch", "request", "url", "api", "golang", "web"],
   "vars": {

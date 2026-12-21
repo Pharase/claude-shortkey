@@ -1,6 +1,7 @@
 {
   "id": "lua-pattern-extract",
   "lang": "lua",
+  "family": "regex-extract",
   "desc": "Lua: extract Lua-pattern matches (default: emails) from a file with counts",
   "tags": [
     "regex",

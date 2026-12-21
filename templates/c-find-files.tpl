@@ -1,6 +1,7 @@
 {
   "id": "c-find-files",
   "lang": "c",
+  "family": "find-files",
   "desc": "C (POSIX nftw): find files by extension and minimum size, largest first",
   "tags": [
     "find",

@@ -1,6 +1,7 @@
 {
   "id": "flutter-login-screen",
   "lang": "flutter",
+  "family": "login-screen",
   "desc": "Flutter: login screen with email, password, show/hide toggle and loading state",
   "tags": [
     "flutter",

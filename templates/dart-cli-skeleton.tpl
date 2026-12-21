@@ -1,6 +1,7 @@
 {
   "id": "dart-cli-skeleton",
   "lang": "dart",
+  "family": "cli-skeleton",
   "desc": "Dart: command-line tool skeleton (-o/--output, -v, -h) without packages",
   "tags": [
     "cli",
@@ -15,7 +16,6 @@
   "run_args": [
     "--help"
   ],
-  "untested": true,
   "vars": {
     "name": {
       "default": "mytool"

@@ -1,6 +1,7 @@
 {
   "id": "c-word-freq",
   "lang": "c",
+  "family": "word-freq",
   "desc": "C: word frequency (ASCII letters) and text stats for a file",
   "tags": [
     "word",

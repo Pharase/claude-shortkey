@@ -1,6 +1,7 @@
 {
   "id": "ts-batch-rename",
   "lang": "typescript",
+  "family": "batch-rename",
   "desc": "TypeScript: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

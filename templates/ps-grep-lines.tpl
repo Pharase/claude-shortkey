@@ -1,6 +1,7 @@
 {
   "id": "ps-grep-lines",
   "lang": "powershell",
+  "family": "grep-lines",
   "desc": "PowerShell: print lines of a file matching a regex with line numbers (Select-String)",
   "tags": [
     "grep",

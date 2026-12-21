@@ -1,6 +1,7 @@
 {
   "id": "py-batch-rename",
   "lang": "python",
+  "family": "batch-rename",
   "desc": "Batch rename files in a folder with a regex find/replace (dry run by default)",
   "tags": ["rename", "batch", "files", "bulk", "regex", "replace", "move", "filenames"],
   "vars": {

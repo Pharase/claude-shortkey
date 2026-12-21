@@ -1,6 +1,7 @@
 {
   "id": "rs-http-get",
   "lang": "rust",
+  "family": "http-get",
   "desc": "Rust (std only): HTTP GET an http:// URL over TcpStream; print status and body",
   "tags": [
     "http",

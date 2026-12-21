@@ -1,6 +1,7 @@
 {
   "id": "ps-http-get",
   "lang": "powershell",
+  "family": "http-get",
   "desc": "PowerShell: HTTP GET a URL and print status and pretty JSON/body",
   "tags": [
     "http",

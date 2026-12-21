@@ -1,6 +1,7 @@
 {
   "id": "rs-find-files",
   "lang": "rust",
+  "family": "find-files",
   "desc": "Rust: find files by extension and minimum size, largest first",
   "tags": [
     "find",

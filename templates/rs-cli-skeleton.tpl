@@ -1,6 +1,7 @@
 {
   "id": "rs-cli-skeleton",
   "lang": "rust",
+  "family": "cli-skeleton",
   "desc": "Rust (std only): command-line tool skeleton (-o/--output, -v, -h)",
   "tags": [
     "cli",

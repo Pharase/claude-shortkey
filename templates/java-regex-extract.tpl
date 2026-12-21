@@ -1,6 +1,7 @@
 {
   "id": "java-regex-extract",
   "lang": "java",
+  "family": "regex-extract",
   "desc": "Java: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

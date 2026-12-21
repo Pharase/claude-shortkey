@@ -1,6 +1,7 @@
 {
   "id": "java-http-get",
   "lang": "java",
+  "family": "http-get",
   "desc": "Java: HTTP GET a URL with java.net.http and print status and body",
   "tags": [
     "http",

@@ -1,6 +1,7 @@
 {
   "id": "lua-batch-rename",
   "lang": "lua",
+  "family": "batch-rename",
   "desc": "Lua: batch rename files in a folder by text find/replace (dry run by default; uses ls, Unix)",
   "tags": [
     "rename",

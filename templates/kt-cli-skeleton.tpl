@@ -1,6 +1,7 @@
 {
   "id": "kt-cli-skeleton",
   "lang": "kotlin",
+  "family": "cli-skeleton",
   "desc": "Kotlin script: command-line skeleton using args (-o, -v, -h)",
   "tags": [
     "cli",

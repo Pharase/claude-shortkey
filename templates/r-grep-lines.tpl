@@ -1,6 +1,7 @@
 {
   "id": "r-grep-lines",
   "lang": "r",
+  "family": "grep-lines",
   "desc": "R: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

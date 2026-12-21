@@ -1,6 +1,7 @@
 {
   "id": "dart-http-get",
   "lang": "dart",
+  "family": "http-get",
   "desc": "Dart: HTTP GET a URL with dart:io HttpClient; print status and pretty JSON/body",
   "tags": [
     "http",
@@ -13,7 +14,6 @@
     "web",
     "dart"
   ],
-  "untested": true,
   "vars": {
     "url": {
       "default": "https://httpbin.org/get"

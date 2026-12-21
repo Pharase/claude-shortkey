@@ -1,6 +1,7 @@
 {
   "id": "php-http-server",
   "lang": "php",
+  "family": "http-server",
   "desc": "PHP: JSON API router for the built-in server (php -S) with /health and GET/POST collection (file-backed)",
   "tags": [
     "http",

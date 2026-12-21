@@ -1,6 +1,7 @@
 {
   "id": "flutter-bottom-nav",
   "lang": "flutter",
+  "family": "bottom-nav",
   "desc": "Flutter: app with a bottom navigation bar and three tabs",
   "tags": [
     "flutter",

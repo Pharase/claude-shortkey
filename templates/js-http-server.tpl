@@ -1,6 +1,7 @@
 {
   "id": "js-http-server",
   "lang": "javascript",
+  "family": "http-server",
   "desc": "Minimal Node JSON HTTP API server (no deps) with /health and an in-memory GET/POST collection",
   "tags": ["http", "server", "api", "rest", "json", "node", "endpoint", "backend", "serve"],
   "autorun": false,

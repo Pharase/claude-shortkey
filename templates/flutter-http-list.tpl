@@ -1,6 +1,7 @@
 {
   "id": "flutter-http-list",
   "lang": "flutter",
+  "family": "http-list",
   "desc": "Flutter: fetch a JSON list from a URL and show it with loading, error and pull-to-refresh (needs package http)",
   "tags": [
     "flutter",

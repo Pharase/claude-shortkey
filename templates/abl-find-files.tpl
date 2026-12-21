@@ -1,6 +1,7 @@
 {
   "id": "abl-find-files",
   "lang": "abl",
+  "family": "find-files",
   "desc": "OpenEdge ABL: find files under a folder (INPUT FROM OS-DIR, recursive) by extension and size, largest first",
   "tags": [
     "find",

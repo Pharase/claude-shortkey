@@ -1,6 +1,7 @@
 {
   "id": "py-http-get",
   "lang": "python",
+  "family": "http-get",
   "desc": "HTTP GET a URL; print status and body (pretty JSON when possible)",
   "tags": ["http", "get", "fetch", "request", "url", "api", "download", "web", "json"],
   "vars": {

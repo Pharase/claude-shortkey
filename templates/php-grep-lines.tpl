@@ -1,6 +1,7 @@
 {
   "id": "php-grep-lines",
   "lang": "php",
+  "family": "grep-lines",
   "desc": "PHP: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

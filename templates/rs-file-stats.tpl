@@ -1,6 +1,7 @@
 {
   "id": "rs-file-stats",
   "lang": "rust",
+  "family": "file-stats",
   "desc": "Rust: line/word/byte counts (like wc) for files in a folder",
   "tags": [
     "wc",

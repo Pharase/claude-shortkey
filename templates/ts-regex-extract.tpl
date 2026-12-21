@@ -1,6 +1,7 @@
 {
   "id": "ts-regex-extract",
   "lang": "typescript",
+  "family": "regex-extract",
   "desc": "TypeScript: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

@@ -1,6 +1,7 @@
 {
   "id": "lua-cli-skeleton",
   "lang": "lua",
+  "family": "cli-skeleton",
   "desc": "Lua: command-line script skeleton using arg (-o, -v, -h)",
   "tags": [
     "cli",

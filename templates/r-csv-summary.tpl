@@ -1,6 +1,7 @@
 {
   "id": "r-csv-summary",
   "lang": "r",
+  "family": "csv-summary",
   "desc": "R: summarize a CSV file (dimensions, column types, summary statistics)",
   "tags": [
     "csv",

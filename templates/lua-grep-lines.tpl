@@ -1,6 +1,7 @@
 {
   "id": "lua-grep-lines",
   "lang": "lua",
+  "family": "grep-lines",
   "desc": "Lua: print lines of a file containing a text or Lua pattern, with line numbers",
   "tags": [
     "grep",

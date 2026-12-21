@@ -1,6 +1,7 @@
 {
   "id": "php-cli-skeleton",
   "lang": "php",
+  "family": "cli-skeleton",
   "desc": "PHP: command-line script skeleton with getopt (--output, --verbose, --help)",
   "tags": [
     "cli",

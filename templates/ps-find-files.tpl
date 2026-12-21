@@ -1,6 +1,7 @@
 {
   "id": "ps-find-files",
   "lang": "powershell",
+  "family": "find-files",
   "desc": "PowerShell: find files by extension and minimum size, largest first",
   "tags": [
     "find",

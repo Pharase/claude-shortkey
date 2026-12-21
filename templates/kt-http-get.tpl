@@ -1,6 +1,7 @@
 {
   "id": "kt-http-get",
   "lang": "kotlin",
+  "family": "http-get",
   "desc": "Kotlin script: HTTP GET a URL with java.net.http and print status and body",
   "tags": [
     "http",
