@@ -43,6 +43,9 @@ write_text <- function(path, text) writeLines(text, path)
 {{helpers}}
 
 main <- function(args) {
+  # BODY: write only the core logic here. In scope: args (character vector), read_text(path), write_text(path, text); stop() to fail.
+  # VARS: body (required), imports and helpers (optional). Everything else stays as is.
+  # RETURNS: print results to stdout; errors are caught and exit with code 1.
   {{body|indent2}}
 }
 

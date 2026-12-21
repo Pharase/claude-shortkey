@@ -55,6 +55,9 @@ void writeText(const std::string &p, const std::string &text) { std::ofstream(p)
 {{helpers}}
 
 int run(const std::vector<std::string> &args) {
+    // BODY: write only the core logic here. In scope: args (std::vector<std::string>), readText(p), writeText(p, s), std::filesystem; throw or return non-zero.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
     return 0;
 }

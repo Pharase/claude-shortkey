@@ -60,12 +60,12 @@ def make_fixtures(d: Path):
 
 
 def runtime_ok(tpl):
-    raw = tpl.get("run") or shortkey.RUNNERS.get(tpl["lang"])
-    if not raw:
+    """True if every program the template needs is installed (same rules as the server)."""
+    try:
+        shortkey.plan(tpl, Path(tempfile.gettempdir()) / f"probe.{shortkey.EXT[tpl['lang']]}", "")
+        return True
+    except LookupError:
         return False
-    if isinstance(raw[0], str):
-        raw = [raw]
-    return all(st[0] == "{bin}" or any(shutil.which(c) for c in st[0].split("|")) for st in raw)
 
 
 class LanguageTemplates(unittest.TestCase):
@@ -106,12 +106,15 @@ class LanguageTemplates(unittest.TestCase):
                     continue
                 port = free_port()
                 vars_["port"] = port
-            out = shortkey.t_run({"id": tid, "vars": vars_, "cwd": str(work), "run": False, "timeout": 300})
-            shortkey.render(tpl, vars_)  # fills {{var}} in the template's run command
-            steps, missing = shortkey.resolve_steps(tpl, work / "shortkey_out" /
-                                                    f"{tid}.{shortkey.EXT[tpl['lang']]}")
-            steps[-1] += [str(a) for a in tpl.get("run_args", [])]
-            ok, why = self.exercise(steps, work, server, port if server else None)
+            shortkey.t_run({"id": tid, "vars": vars_, "cwd": str(work), "run": False, "timeout": 300})
+            path = work / "shortkey_out" / f"{tid}.{shortkey.EXT[tpl['lang']]}"
+            code, _ = shortkey.render(tpl, vars_)   # also fills {{var}} in the template's run command
+            cmd, note = shortkey.prepare(tpl, path, code, 300, work)      # builds via the binary cache
+            if cmd is None:
+                results["fail"].append(f"{tid}: {note}")
+                continue
+            ok, why = self.exercise([cmd + [str(a) for a in tpl.get("run_args", [])]], work, server,
+                                    port if server else None)
             (results["pass"] if ok else results["fail"]).append(tid if ok else f"{tid}: {why}")
         self.maxDiff = None
         report = Path(os.environ.get("SHORTKEY_REPORT", self.tmp.parent / "shortkey_report.txt"))

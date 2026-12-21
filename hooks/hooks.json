@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/server/learn.py\" hook",
+            "command": "python3 -S \"${CLAUDE_PLUGIN_ROOT}/server/learn.py\" hook",
             "timeout": 10
           }
         ]

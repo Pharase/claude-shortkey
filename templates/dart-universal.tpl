@@ -46,6 +46,9 @@ void writeText(String p, String text) => File(p).writeAsStringSync(text);
 {{helpers}}
 
 Future<void> run(List<String> args) async {
+  // BODY: write only the core logic here. In scope: args (List<String>), readText(p), writeText(p, s), dart:io, dart:convert; await is allowed.
+  // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+  // RETURNS: print results to stdout; errors are caught and exit with code 1.
   {{body|indent2}}
 }
 

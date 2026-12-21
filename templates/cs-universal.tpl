@@ -56,5 +56,8 @@ static void WriteText(string p, string text) => File.WriteAllText(p, text);
 
 static void Run(string[] args)
 {
+    // BODY: write only the core logic here. In scope: args (string[]), ReadText(p), WriteText(p, s), File, Path, LINQ; throw to fail.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
 }

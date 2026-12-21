@@ -47,6 +47,9 @@ BLOCK-LEVEL ON ERROR UNDO, THROW.
 
 {{definitions}}
 
+/* BODY: write only the core logic here. In scope: statements only; SESSION:PARAMETER holds the -param text; DEFINE statements go in definitions. */
+/* VARS: body (required), imports and helpers (optional). Everything else stays as is. */
+/* RETURNS: PUT UNFORMATTED output to stdout; errors are caught by the CATCH block. */
 {{body}}
 
 CATCH eError AS Progress.Lang.Error:

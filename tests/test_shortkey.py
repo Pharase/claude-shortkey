@@ -46,17 +46,23 @@ class Client:
         self.p.wait(timeout=5)
 
 
+GOOD = ('{"id": "gen-hello", "lang": "python", "desc": "Greet someone", '
+        '"tags": ["hello", "greet", "print", "name", "console"], "vars": {"name": {"default": "world"}}}\n'
+        "---\n```python\nprint('hello, ' + {{name|q}})\n```\n")
+BAD_SYNTAX = GOOD.replace("print('hello, ' + {{name|q}})", "print('hello, ' + {{name|q}}")
+
+
 class FakeModel(BaseHTTPRequestHandler):
-    """OpenAI-compatible endpoint that returns a fixed template."""
-    reply = (
-        '{"id": "gen-hello", "lang": "python", "desc": "Greet someone", '
-        '"tags": ["hello", "greet"], "vars": {"name": {"default": "world"}}}\n'
-        "---\n```python\nprint('hello, ' + {{name|q}})\n```\n"
-    )
+    """OpenAI-compatible endpoint. Replies come from `script` in order (a small model that
+    first makes a mistake, then fixes it when told what was wrong)."""
+    script = []
+    prompts = []
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["content-length"]))
-        body = json.dumps({"choices": [{"message": {"content": self.reply}}]}).encode()
+        req = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        FakeModel.prompts.append(req)
+        reply = FakeModel.script.pop(0) if FakeModel.script else GOOD
+        body = json.dumps({"choices": [{"message": {"content": reply}}]}).encode()
         self.send_response(200)
         self.send_header("content-type", "application/json")
         self.end_headers()
@@ -186,10 +192,23 @@ class ShortkeyTest(unittest.TestCase):
         self.assertIn("not declared", text)
 
     def test_generate_via_fake_model(self):
+        FakeModel.script[:] = [BAD_SYNTAX, GOOD]          # first answer broken, retry fixed
+        FakeModel.prompts.clear()
         text, err = self.c.call("shortkey_generate", task="say hello", lang="python")
         self.assertFalse(err, text)
+        self.assertEqual(len(FakeModel.prompts), 2)
+        self.assertIn("rejected: the program has a syntax error", FakeModel.prompts[1]["messages"][0]["content"])
+        self.assertEqual(FakeModel.prompts[0]["temperature"], 0)
         self.assertIn("gen-hello", text)
         self.assertIn("hello, Nok", self.run_ok("gen-hello", vars={"name": "Nok"}))
+
+    def test_generate_rejects_invalid_twice(self):
+        FakeModel.script[:] = [BAD_SYNTAX, BAD_SYNTAX.replace("gen-hello", "gen-bad")]
+        text, err = self.c.call("shortkey_generate", task="say hello badly", lang="python")
+        self.assertTrue(err)
+        self.assertIn("Nothing was saved", text)
+        text, _ = self.c.call("shortkey_show", id="gen-bad")
+        self.assertIn("unknown template", text)
 
     def test_stats(self):
         self.run_ok("py-csv-summary")

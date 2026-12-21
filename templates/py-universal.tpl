@@ -56,6 +56,9 @@ def write_text(path, text):
 
 
 def main(args):
+    # BODY: write only the core logic here. In scope: args (list of str), read_text(path), write_text(path, text), json, os, re, sys, Path.
+    # VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    # RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
 
 

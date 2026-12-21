@@ -67,6 +67,9 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // BODY: write only the core logic here. In scope: a single widget expression, e.g. const Center(child: Text('Hi')); context is available; put extra widgets in helpers.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: the widget shown under the app bar.
     return Scaffold(
       appBar: AppBar(title: Text({{title|q}})),
       body: {{body|indent6}},

@@ -48,6 +48,9 @@ class Main {
     {{helpers|indent4}}
 
     static void run(String[] args) throws Exception {
+        // BODY: write only the core logic here. In scope: args (String[]), readText(p), writeText(p, s), java.util.*, Files, Path; throw to fail.
+        // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+        // RETURNS: print results to stdout; errors are caught and exit with code 1.
         {{body|indent8}}
     }
 

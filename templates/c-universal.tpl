@@ -58,6 +58,9 @@ static char *read_text(const char *path) {
 
 static int run(int argc, char **argv) {
     (void)argv;
+    // BODY: write only the core logic here. In scope: argc, argv, read_text(path) (malloc'd char*, NULL on error), stdio/stdlib/string; return non-zero to fail.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
     return 0;
 }

@@ -28,6 +28,8 @@ Converting or recognizing code
 - If the hook notes that a file you wrote matches a template, use `shortkey_run` for that task from then on.
 
 Rules
+- Learned (`auto-*`) templates and universal skeletons have `VARS:` / `BODY:` comments: change only what they list.
+- A run that says a program "is not installed": tell the user, and suggest `python3 scripts/check_runtimes.py`.
 - Servers and Flutter apps are only written; tell the user the start command from the result.
 - Results marked `untested` (Dart, Flutter, ABL): mention that to the user, and check the output.
 - Rename templates default to dry runs; ask the user before setting `apply=1`.

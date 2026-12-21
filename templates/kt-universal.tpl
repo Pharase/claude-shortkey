@@ -45,6 +45,9 @@ fun writeText(p: String, text: String) = File(p).writeText(text)
 {{helpers}}
 
 fun run(args: Array<String>) {
+    // BODY: write only the core logic here. In scope: args (Array<String>), readText(p), writeText(p, s), File; throw to fail.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
 }
 

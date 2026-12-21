@@ -46,6 +46,9 @@ function write_text(string $path, string $text): void { file_put_contents($path,
 
 function main(array $args): void
 {
+    // BODY: write only the core logic here. In scope: $args (array of string), read_text($path), write_text($path, $text); throw to fail.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
 }
 
