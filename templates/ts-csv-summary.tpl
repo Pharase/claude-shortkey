@@ -1,6 +1,7 @@
 {
   "id": "ts-csv-summary",
   "lang": "typescript",
+  "family": "csv-summary",
   "desc": "TypeScript: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

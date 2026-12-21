@@ -1,6 +1,7 @@
 {
   "id": "cs-cli-skeleton",
   "lang": "csharp",
+  "family": "cli-skeleton",
   "desc": "C#: command-line tool skeleton (-o/--output, -v, -h)",
   "tags": [
     "cli",

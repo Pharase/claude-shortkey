@@ -1,6 +1,7 @@
 {
   "id": "cpp-regex-extract",
   "lang": "cpp",
+  "family": "regex-extract",
   "desc": "C++: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

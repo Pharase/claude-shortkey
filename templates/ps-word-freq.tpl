@@ -1,6 +1,7 @@
 {
   "id": "ps-word-freq",
   "lang": "powershell",
+  "family": "word-freq",
   "desc": "PowerShell: word frequency and text stats for a file",
   "tags": [
     "word",

@@ -1,6 +1,7 @@
 {
   "id": "ts-http-server",
   "lang": "typescript",
+  "family": "http-server",
   "desc": "TypeScript: minimal JSON HTTP API server (node:http) with /health and in-memory GET/POST collection",
   "tags": [
     "http",

@@ -1,6 +1,7 @@
 {
   "id": "kt-word-freq",
   "lang": "kotlin",
+  "family": "word-freq",
   "desc": "Kotlin script: word frequency and text stats for a file",
   "tags": [
     "word",

@@ -1,6 +1,7 @@
 {
   "id": "cs-grep-lines",
   "lang": "csharp",
+  "family": "grep-lines",
   "desc": "C#: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

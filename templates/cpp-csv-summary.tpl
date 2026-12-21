@@ -1,6 +1,7 @@
 {
   "id": "cpp-csv-summary",
   "lang": "cpp",
+  "family": "csv-summary",
   "desc": "C++: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

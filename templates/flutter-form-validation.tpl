@@ -1,6 +1,7 @@
 {
   "id": "flutter-form-validation",
   "lang": "flutter",
+  "family": "form-validation",
   "desc": "Flutter: form with name, email and password fields, validation and submit",
   "tags": [
     "flutter",

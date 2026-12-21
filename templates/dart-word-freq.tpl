@@ -1,6 +1,7 @@
 {
   "id": "dart-word-freq",
   "lang": "dart",
+  "family": "word-freq",
   "desc": "Dart: word frequency and text stats for a file",
   "tags": [
     "word",

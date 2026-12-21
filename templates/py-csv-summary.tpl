@@ -1,6 +1,7 @@
 {
   "id": "py-csv-summary",
   "lang": "python",
+  "family": "csv-summary",
   "desc": "Summarize a CSV file: row count, columns, numeric stats, top text values",
   "tags": ["csv", "summary", "stats", "describe", "table", "data", "analyze", "columns", "spreadsheet"],
   "vars": {

@@ -1,6 +1,7 @@
 {
   "id": "c-dir-tree",
   "lang": "c",
+  "family": "dir-tree",
   "desc": "C (POSIX): print a folder as a tree up to a depth",
   "tags": [
     "tree",

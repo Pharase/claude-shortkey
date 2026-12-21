@@ -1,6 +1,7 @@
 {
   "id": "php-csv-summary",
   "lang": "php",
+  "family": "csv-summary",
   "desc": "PHP: summarize a CSV file (rows, columns, numeric stats)",
   "tags": [
     "csv",

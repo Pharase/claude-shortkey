@@ -1,6 +1,7 @@
 {
   "id": "rb-cli-skeleton",
   "lang": "ruby",
+  "family": "cli-skeleton",
   "desc": "Ruby: command-line tool skeleton with OptionParser (--output, --verbose, --help)",
   "tags": [
     "cli",

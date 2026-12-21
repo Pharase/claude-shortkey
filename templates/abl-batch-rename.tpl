@@ -1,6 +1,7 @@
 {
   "id": "abl-batch-rename",
   "lang": "abl",
+  "family": "batch-rename",
   "desc": "OpenEdge ABL: batch rename files in a folder by text find/replace with OS-RENAME (dry run by default)",
   "tags": [
     "rename",

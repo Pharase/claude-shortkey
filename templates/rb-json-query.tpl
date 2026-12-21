@@ -1,6 +1,7 @@
 {
   "id": "rb-json-query",
   "lang": "ruby",
+  "family": "json-query",
   "desc": "Ruby: read a JSON file and print the value at a dotted path (items.0.name, items.*.id)",
   "tags": [
     "json",

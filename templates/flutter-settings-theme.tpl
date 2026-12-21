@@ -1,6 +1,7 @@
 {
   "id": "flutter-settings-theme",
   "lang": "flutter",
+  "family": "settings-theme",
   "desc": "Flutter: settings page with switches, a slider and a working dark mode toggle",
   "tags": [
     "flutter",

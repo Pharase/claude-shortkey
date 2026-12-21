@@ -1,6 +1,7 @@
 {
   "id": "sh-find-large",
   "lang": "bash",
+  "family": "find-large-files",
   "desc": "Shell: list the largest files under a folder above a size (disk usage cleanup)",
   "tags": ["find", "large", "files", "disk", "usage", "size", "space", "cleanup", "du", "shell"],
   "vars": {

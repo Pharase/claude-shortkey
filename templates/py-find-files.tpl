@@ -1,6 +1,7 @@
 {
   "id": "py-find-files",
   "lang": "python",
+  "family": "find-files",
   "desc": "Find files under a folder by glob pattern and minimum size; list largest first",
   "tags": ["find", "files", "search", "glob", "size", "large", "walk", "directory", "folder", "list"],
   "vars": {

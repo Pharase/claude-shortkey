@@ -98,7 +98,7 @@ class ShortkeyTest(unittest.TestCase):
         tools = self.c.rpc("tools/list")["result"]["tools"]
         self.assertEqual({t["name"] for t in tools},
                          {"shortkey_find", "shortkey_run", "shortkey_show", "shortkey_save",
-                          "shortkey_generate", "shortkey_stats", "shortkey_learn"})
+                          "shortkey_generate", "shortkey_stats", "shortkey_learn", "shortkey_trace"})
         self.assertTrue(all("fn" not in t for t in tools))
 
     def test_unknown_method(self):
@@ -112,7 +112,9 @@ class ShortkeyTest(unittest.TestCase):
         text, _ = self.c.call("shortkey_find", task="fetch json from api", lang="node")
         self.assertTrue(text.startswith("js-fetch-json"), text)
         text, _ = self.c.call("shortkey_find", task="quantum teleport", lang="python")
-        self.assertIn("no template", text)
+        self.assertIn("py-universal", text)          # no match: the language's universal skeleton
+        text, _ = self.c.call("shortkey_find", task="quantum teleport")
+        self.assertIn("no template", text)           # no language given: nothing to fall back to
 
     # --- run real templates offline
     def run_ok(self, tid, **kw):

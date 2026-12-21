@@ -1,6 +1,7 @@
 {
   "id": "rs-csv-summary",
   "lang": "rust",
+  "family": "csv-summary",
   "desc": "Rust: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

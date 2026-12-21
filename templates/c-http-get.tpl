@@ -1,6 +1,7 @@
 {
   "id": "c-http-get",
   "lang": "c",
+  "family": "http-get",
   "desc": "C (POSIX sockets): HTTP GET an http:// URL and print status and body",
   "tags": [
     "http",

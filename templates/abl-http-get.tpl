@@ -1,6 +1,7 @@
 {
   "id": "abl-http-get",
   "lang": "abl",
+  "family": "http-get",
   "desc": "OpenEdge ABL: HTTP GET a URL with OpenEdge.Net (ClientBuilder/RequestBuilder); print status and JSON/body",
   "tags": [
     "http",

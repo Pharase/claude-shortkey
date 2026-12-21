@@ -1,6 +1,7 @@
 {
   "id": "java-find-files",
   "lang": "java",
+  "family": "find-files",
   "desc": "Java: find files by extension and minimum size, largest first",
   "tags": [
     "find",

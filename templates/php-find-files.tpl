@@ -1,6 +1,7 @@
 {
   "id": "php-find-files",
   "lang": "php",
+  "family": "find-files",
   "desc": "PHP: find files by extension and minimum size, largest first",
   "tags": [
     "find",

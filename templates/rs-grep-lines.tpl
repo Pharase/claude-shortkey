@@ -1,6 +1,7 @@
 {
   "id": "rs-grep-lines",
   "lang": "rust",
+  "family": "grep-lines",
   "desc": "Rust: print lines of a file containing a text (optionally case-insensitive) with line numbers",
   "tags": [
     "grep",

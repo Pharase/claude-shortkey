@@ -1,6 +1,7 @@
 {
   "id": "py-word-freq",
   "lang": "python",
+  "family": "word-freq",
   "desc": "Word frequency / text statistics for a text file",
   "tags": ["word", "frequency", "count", "text", "statistics", "words", "top", "nlp", "analyze"],
   "vars": {

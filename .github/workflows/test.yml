@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
-      - run: python -m unittest tests.test_shortkey tests.test_search_recall tests.test_learn -v
+      - run: python -m unittest tests.test_shortkey tests.test_search_recall tests.test_learn tests.test_trace -v
   languages:
     runs-on: ubuntu-latest
     steps:

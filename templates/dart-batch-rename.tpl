@@ -1,6 +1,7 @@
 {
   "id": "dart-batch-rename",
   "lang": "dart",
+  "family": "batch-rename",
   "desc": "Dart: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

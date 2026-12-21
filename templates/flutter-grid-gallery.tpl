@@ -1,6 +1,7 @@
 {
   "id": "flutter-grid-gallery",
   "lang": "flutter",
+  "family": "grid-gallery",
   "desc": "Flutter: responsive photo grid from image URLs with tap-to-zoom",
   "tags": [
     "flutter",

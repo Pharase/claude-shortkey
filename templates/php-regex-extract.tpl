@@ -1,6 +1,7 @@
 {
   "id": "php-regex-extract",
   "lang": "php",
+  "family": "regex-extract",
   "desc": "PHP: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

@@ -1,6 +1,7 @@
 {
   "id": "c-regex-extract",
   "lang": "c",
+  "family": "regex-extract",
   "desc": "C (POSIX regex): extract matches (default: emails) from a file with counts",
   "tags": [
     "regex",

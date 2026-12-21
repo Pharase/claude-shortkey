@@ -1,6 +1,7 @@
 {
   "id": "py-http-server",
   "lang": "python",
+  "family": "http-server",
   "desc": "Minimal JSON HTTP API server (stdlib) with GET /health and an in-memory GET/POST collection",
   "tags": ["http", "server", "api", "rest", "json", "endpoint", "backend", "web", "serve"],
   "autorun": false,

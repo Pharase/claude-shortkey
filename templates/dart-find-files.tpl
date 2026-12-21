@@ -1,6 +1,7 @@
 {
   "id": "dart-find-files",
   "lang": "dart",
+  "family": "find-files",
   "desc": "Dart: find files by extension and minimum size, largest first",
   "tags": [
     "find",

@@ -1,6 +1,7 @@
 {
   "id": "kt-find-files",
   "lang": "kotlin",
+  "family": "find-files",
   "desc": "Kotlin script: find files by extension and minimum size, largest first",
   "tags": [
     "find",

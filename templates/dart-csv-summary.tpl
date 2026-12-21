@@ -1,6 +1,7 @@
 {
   "id": "dart-csv-summary",
   "lang": "dart",
+  "family": "csv-summary",
   "desc": "Dart: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

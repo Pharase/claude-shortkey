@@ -1,6 +1,7 @@
 {
   "id": "java-http-server",
   "lang": "java",
+  "family": "http-server",
   "desc": "Java: JSON HTTP API server (com.sun.net.httpserver) with /health and in-memory GET/POST",
   "tags": [
     "http",

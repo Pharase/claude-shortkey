@@ -1,6 +1,7 @@
 {
   "id": "cs-http-server",
   "lang": "csharp",
+  "family": "http-server",
   "desc": "C#: JSON HTTP API server (HttpListener) with /health and in-memory GET/POST",
   "tags": [
     "http",

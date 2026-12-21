@@ -1,6 +1,7 @@
 {
   "id": "cpp-dir-tree",
   "lang": "cpp",
+  "family": "dir-tree",
   "desc": "C++17: print a folder as a tree up to a depth (std::filesystem)",
   "tags": [
     "tree",

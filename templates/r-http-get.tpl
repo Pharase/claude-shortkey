@@ -1,6 +1,7 @@
 {
   "id": "r-http-get",
   "lang": "r",
+  "family": "http-get",
   "desc": "R (base): HTTP GET a URL; print status and body",
   "tags": [
     "http",

@@ -1,6 +1,7 @@
 {
   "id": "rb-word-freq",
   "lang": "ruby",
+  "family": "word-freq",
   "desc": "Ruby: word frequency and text stats for a file",
   "tags": [
     "word",

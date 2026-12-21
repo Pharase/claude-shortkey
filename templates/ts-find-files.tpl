@@ -1,6 +1,7 @@
 {
   "id": "ts-find-files",
   "lang": "typescript",
+  "family": "find-files",
   "desc": "TypeScript: find files under a folder by extension and minimum size, largest first",
   "tags": [
     "find",

@@ -1,6 +1,7 @@
 {
   "id": "dart-json-query",
   "lang": "dart",
+  "family": "json-query",
   "desc": "Dart: read a JSON file and print the value at a dotted path (items.0.name, items.*.id)",
   "tags": [
     "json",

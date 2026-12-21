@@ -1,6 +1,7 @@
 {
   "id": "ps-batch-rename",
   "lang": "powershell",
+  "family": "batch-rename",
   "desc": "PowerShell: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

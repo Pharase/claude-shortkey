@@ -1,6 +1,7 @@
 {
   "id": "abl-word-freq",
   "lang": "abl",
+  "family": "word-freq",
   "desc": "OpenEdge ABL: word frequency and text stats for a text file using a temp-table",
   "tags": [
     "word",

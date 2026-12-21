@@ -1,6 +1,7 @@
 {
   "id": "abl-json-query",
   "lang": "abl",
+  "family": "json-query",
   "desc": "OpenEdge ABL: parse a JSON file (ObjectModelParser) and print the value at a dotted path like items.0.name",
   "tags": [
     "json",

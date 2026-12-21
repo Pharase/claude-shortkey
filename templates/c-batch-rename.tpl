@@ -1,6 +1,7 @@
 {
   "id": "c-batch-rename",
   "lang": "c",
+  "family": "batch-rename",
   "desc": "C (POSIX): batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

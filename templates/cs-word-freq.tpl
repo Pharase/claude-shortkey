@@ -1,6 +1,7 @@
 {
   "id": "cs-word-freq",
   "lang": "csharp",
+  "family": "word-freq",
   "desc": "C#: word frequency and text stats for a file",
   "tags": [
     "word",

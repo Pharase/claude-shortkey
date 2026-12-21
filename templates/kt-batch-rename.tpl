@@ -1,6 +1,7 @@
 {
   "id": "kt-batch-rename",
   "lang": "kotlin",
+  "family": "batch-rename",
   "desc": "Kotlin script: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

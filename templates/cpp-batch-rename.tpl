@@ -1,6 +1,7 @@
 {
   "id": "cpp-batch-rename",
   "lang": "cpp",
+  "family": "batch-rename",
   "desc": "C++17: batch rename files in a folder by text find/replace (dry run by default)",
   "tags": [
     "rename",

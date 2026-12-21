@@ -1,6 +1,7 @@
 {
   "id": "py-regex-extract",
   "lang": "python",
+  "family": "regex-extract",
   "desc": "Extract regex matches from a text file (emails, urls, ids...) with counts",
   "tags": ["regex", "extract", "match", "pattern", "grep", "email", "url", "text", "parse", "log"],
   "vars": {

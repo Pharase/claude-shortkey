@@ -1,6 +1,7 @@
 {
   "id": "rb-csv-summary",
   "lang": "ruby",
+  "family": "csv-summary",
   "desc": "Ruby: summarize a CSV file (rows, columns, numeric stats, top values)",
   "tags": [
     "csv",

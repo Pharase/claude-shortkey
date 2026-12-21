@@ -1,6 +1,7 @@
 {
   "id": "js-grep-lines",
   "lang": "javascript",
+  "family": "grep-lines",
   "desc": "Node: print lines of a file matching a regex, with line numbers and count",
   "tags": ["grep", "search", "lines", "filter", "regex", "file", "text", "log", "node", "find"],
   "vars": {

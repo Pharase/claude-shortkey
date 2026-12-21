@@ -1,6 +1,7 @@
 {
   "id": "abl-grep-lines",
   "lang": "abl",
+  "family": "grep-lines",
   "desc": "OpenEdge ABL: print lines of a text file that contain a string (or MATCHES a pattern) with line numbers",
   "tags": [
     "grep",

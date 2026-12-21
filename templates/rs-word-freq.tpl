@@ -1,6 +1,7 @@
 {
   "id": "rs-word-freq",
   "lang": "rust",
+  "family": "word-freq",
   "desc": "Rust: word frequency and text stats for a file",
   "tags": [
     "word",

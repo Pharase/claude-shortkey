@@ -1,6 +1,7 @@
 {
   "id": "cs-regex-extract",
   "lang": "csharp",
+  "family": "regex-extract",
   "desc": "C#: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

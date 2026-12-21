@@ -1,6 +1,7 @@
 {
   "id": "cpp-grep-lines",
   "lang": "cpp",
+  "family": "grep-lines",
   "desc": "C++: print lines of a file matching a regex (std::regex) with line numbers",
   "tags": [
     "grep",

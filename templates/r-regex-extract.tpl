@@ -1,6 +1,7 @@
 {
   "id": "r-regex-extract",
   "lang": "r",
+  "family": "regex-extract",
   "desc": "R: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

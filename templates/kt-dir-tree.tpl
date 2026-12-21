@@ -1,6 +1,7 @@
 {
   "id": "kt-dir-tree",
   "lang": "kotlin",
+  "family": "dir-tree",
   "desc": "Kotlin script: print a folder as a tree up to a depth",
   "tags": [
     "tree",

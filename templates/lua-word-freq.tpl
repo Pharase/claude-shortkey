@@ -1,6 +1,7 @@
 {
   "id": "lua-word-freq",
   "lang": "lua",
+  "family": "word-freq",
   "desc": "Lua: word frequency (ASCII letters) and text stats for a file",
   "tags": [
     "word",

@@ -1,6 +1,7 @@
 {
   "id": "lua-csv-summary",
   "lang": "lua",
+  "family": "csv-summary",
   "desc": "Lua: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

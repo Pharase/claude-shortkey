@@ -1,6 +1,7 @@
 {
   "id": "kt-http-server",
   "lang": "kotlin",
+  "family": "http-server",
   "desc": "Kotlin script: JSON HTTP API server (com.sun.net.httpserver) with /health and in-memory GET/POST",
   "tags": [
     "http",

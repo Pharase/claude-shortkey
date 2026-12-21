@@ -1,6 +1,7 @@
 {
   "id": "lua-csv-sort",
   "lang": "lua",
+  "family": "csv-sort",
   "desc": "Lua: sort CSV rows by a column (numeric or text) and print the top N",
   "tags": [
     "csv",

@@ -1,6 +1,7 @@
 {
   "id": "php-http-get",
   "lang": "php",
+  "family": "http-get",
   "desc": "PHP: HTTP GET a URL and print status and pretty JSON/body",
   "tags": [
     "http",

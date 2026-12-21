@@ -63,7 +63,7 @@ println printf echo then fi done esac local end require include std main args le
 SECRET_VALUE = re.compile(r"(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}"
                           r"|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
 SECRET_NAME = re.compile(r"(password|passwd|secret|token|api_?key|apikey|private_?key|credential)", re.I)
-PH = re.compile(r"\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*(?:\|\s*[a-z]+\s*)?\}\}")
+PH = re.compile(r"\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*(?:\|\s*[a-z0-9]+\s*)?\}\}")
 
 
 def log(*a):
@@ -271,7 +271,15 @@ RUN_CMD = re.compile(r"(?:^|[;&|]\s*|\s)(?:python3?|py|node|tsx|bash|sh|zsh|ruby
                      r"|kotlin|dart(?:\s+run)?|go\s+run|java)\s+(?:-\S+\s+)*([^\s;&|<>]+\.[A-Za-z0-9]+)")
 
 
+def _tracer():
+    """shortkey.trace_code, imported lazily (shortkey imports this module)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import shortkey
+    return shortkey
+
+
 def handle_hook(data):
+    """Returns (learned template ids, messages for Claude)."""
     tool = data.get("tool_name", "")
     inp = data.get("tool_input") or {}
     cwd = Path(data.get("cwd") or os.getcwd())
@@ -283,17 +291,37 @@ def handle_hook(data):
     elif tool == "Bash":
         for m in RUN_CMD.finditer(inp.get("command", "")):
             targets.append(Path(m.group(1)))
-    learned = []
+    learned, notes = [], []
     for t in targets:
         path = t if t.is_absolute() else cwd / t
+        if any(d in str(path).replace("\\", "/") for d in SKIP_DIRS):
+            continue
         try:
             code = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
+        lang = EXT_LANG.get(path.suffix.lower())
+        if os.environ.get("SHORTKEY_LEARN", "1") != "0" and lang:
+            try:
+                sk = _tracer()
+                hit = sk.trace_code(code, lang)
+            except Exception as e:
+                log("trace failed:", e)
+                hit = None
+            if hit and not hit["tpl"]["id"].startswith("auto-"):
+                # already a template: do not learn a copy; tell Claude for next time
+                tpl = hit["tpl"]
+                if tool != "Bash":
+                    sk.record_handwritten(tpl["id"])
+                    call = json.dumps({"id": tpl["id"], "vars": hit["vars"]}, ensure_ascii=False)
+                    notes.append(f"shortkey: {path.name} matches template {tpl['id']} ({hit['kind']}). "
+                                 f"Next time call shortkey_run {call} instead of writing it "
+                                 f"(saves ~{len(code) // 4} output tokens).")
+                continue
         tid = observe(path, code)
         if tid:
             learned.append(tid)
-    return learned
+    return learned, notes
 
 
 # ---------------------------------------------------------------- tool helpers
@@ -334,9 +362,12 @@ def promote(key):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
-            learned = handle_hook(json.load(sys.stdin))
+            learned, notes = handle_hook(json.load(sys.stdin))
             if learned:
                 log("learned", learned)
+            if notes:  # shown to Claude as extra context after the tool call
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                         "additionalContext": "\n".join(notes)}}))
         except Exception as e:  # a hook must never break the user's session
             log("error:", e)
         sys.exit(0)

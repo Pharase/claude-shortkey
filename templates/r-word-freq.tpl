@@ -1,6 +1,7 @@
 {
   "id": "r-word-freq",
   "lang": "r",
+  "family": "word-freq",
   "desc": "R: word frequency and text stats for a file",
   "tags": [
     "word",

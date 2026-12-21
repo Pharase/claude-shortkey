@@ -1,6 +1,7 @@
 {
   "id": "rb-regex-extract",
   "lang": "ruby",
+  "family": "regex-extract",
   "desc": "Ruby: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

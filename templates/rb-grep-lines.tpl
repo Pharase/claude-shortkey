@@ -1,6 +1,7 @@
 {
   "id": "rb-grep-lines",
   "lang": "ruby",
+  "family": "grep-lines",
   "desc": "Ruby: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

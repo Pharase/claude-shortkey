@@ -1,6 +1,7 @@
 {
   "id": "java-word-freq",
   "lang": "java",
+  "family": "word-freq",
   "desc": "Java: word frequency and text stats for a file",
   "tags": [
     "word",

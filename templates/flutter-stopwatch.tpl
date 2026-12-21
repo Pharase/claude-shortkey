@@ -1,6 +1,7 @@
 {
   "id": "flutter-stopwatch",
   "lang": "flutter",
+  "family": "stopwatch",
   "desc": "Flutter: stopwatch / timer screen with start, pause, reset and laps",
   "tags": [
     "flutter",

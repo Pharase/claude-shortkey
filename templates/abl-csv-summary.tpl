@@ -1,6 +1,7 @@
 {
   "id": "abl-csv-summary",
   "lang": "abl",
+  "family": "csv-summary",
   "desc": "OpenEdge ABL: summarize a CSV file (rows, columns, numeric min/max/mean per column)",
   "tags": [
     "csv",

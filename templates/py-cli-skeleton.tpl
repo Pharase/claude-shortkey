@@ -1,6 +1,7 @@
 {
   "id": "py-cli-skeleton",
   "lang": "python",
+  "family": "cli-skeleton",
   "desc": "Python command-line tool skeleton with argparse, input file, --output, --verbose",
   "tags": ["cli", "argparse", "command", "line", "tool", "skeleton", "boilerplate", "arguments"],
   "run_args": ["--help"],

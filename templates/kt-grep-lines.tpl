@@ -1,6 +1,7 @@
 {
   "id": "kt-grep-lines",
   "lang": "kotlin",
+  "family": "grep-lines",
   "desc": "Kotlin script: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

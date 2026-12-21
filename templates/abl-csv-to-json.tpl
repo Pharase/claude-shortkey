@@ -1,6 +1,7 @@
 {
   "id": "abl-csv-to-json",
   "lang": "abl",
+  "family": "csv-to-json",
   "desc": "OpenEdge ABL: convert a CSV file (header row) to a JSON array of objects with JsonArray/JsonObject",
   "tags": [
     "csv",

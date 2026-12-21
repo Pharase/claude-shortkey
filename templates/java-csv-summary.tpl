@@ -1,6 +1,7 @@
 {
   "id": "java-csv-summary",
   "lang": "java",
+  "family": "csv-summary",
   "desc": "Java: summarize a CSV file (rows, columns, numeric min/max/mean)",
   "tags": [
     "csv",

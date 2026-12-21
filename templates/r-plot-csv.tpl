@@ -1,6 +1,7 @@
 {
   "id": "r-plot-csv",
   "lang": "r",
+  "family": "plot-csv",
   "desc": "R: draw a scatter or line chart of two CSV columns to a PNG file",
   "tags": [
     "plot",

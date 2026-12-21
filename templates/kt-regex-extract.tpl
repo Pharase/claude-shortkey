@@ -1,6 +1,7 @@
 {
   "id": "kt-regex-extract",
   "lang": "kotlin",
+  "family": "regex-extract",
   "desc": "Kotlin script: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

@@ -1,6 +1,7 @@
 {
   "id": "rs-dir-tree",
   "lang": "rust",
+  "family": "dir-tree",
   "desc": "Rust: print a folder as a tree up to a depth",
   "tags": [
     "tree",

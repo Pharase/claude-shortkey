@@ -1,6 +1,7 @@
 {
   "id": "dart-http-server",
   "lang": "dart",
+  "family": "http-server",
   "desc": "Dart: JSON HTTP API server (dart:io HttpServer) with /health and in-memory GET/POST",
   "tags": [
     "http",

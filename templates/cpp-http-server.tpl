@@ -1,6 +1,7 @@
 {
   "id": "cpp-http-server",
   "lang": "cpp",
+  "family": "http-server",
   "desc": "C++ (POSIX sockets): JSON HTTP API server with /health and in-memory GET/POST",
   "tags": [
     "http",

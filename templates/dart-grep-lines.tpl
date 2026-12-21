@@ -1,6 +1,7 @@
 {
   "id": "dart-grep-lines",
   "lang": "dart",
+  "family": "grep-lines",
   "desc": "Dart: print lines of a file matching a regex with line numbers",
   "tags": [
     "grep",

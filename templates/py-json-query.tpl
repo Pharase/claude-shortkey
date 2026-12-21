@@ -1,6 +1,7 @@
 {
   "id": "py-json-query",
   "lang": "python",
+  "family": "json-query",
   "desc": "Read a JSON file and print the value at a dotted path (e.g. items.0.name, items.*.id)",
   "tags": ["json", "query", "read", "parse", "path", "extract", "jq", "file", "value"],
   "vars": {

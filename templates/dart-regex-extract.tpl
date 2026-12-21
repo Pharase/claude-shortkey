@@ -1,6 +1,7 @@
 {
   "id": "dart-regex-extract",
   "lang": "dart",
+  "family": "regex-extract",
   "desc": "Dart: extract regex matches (default: emails) from a file with counts",
   "tags": [
     "regex",

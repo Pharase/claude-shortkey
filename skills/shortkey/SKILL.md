@@ -14,12 +14,18 @@ Writing code costs output tokens. For common scripts, let the shortkey tools do 
    Example: `{"id": "py-csv-summary", "vars": {"path": "sales.csv"}}`
 3. **Read only the result.** Do not open or re-print the generated file unless it fails
    or the user asks to see it. If you must change logic, `shortkey_show` it, then edit the file.
-4. **No match?**
-   - If `shortkey_generate` is set up, call it once, then `shortkey_run` the new id.
+4. **No match?** `shortkey_find` then returns the language's universal skeleton (`<prefix>-universal`).
+   Run it with only `body` (the core logic; `args` holds the CLI arguments) and optional `imports`/`helpers`.
+   - If `shortkey_generate` is set up and the task will come back, generate a real template instead.
    - Otherwise write the code yourself. If the task is likely to come back, save it with
      `shortkey_save` (JSON header with 5-8 tags, a line `---`, then code with `{{var}}` placeholders;
      use `{{var|q}}` for string literals, `"type": "int"` for numbers).
    - Code you write or run often is also learned automatically. Check with `shortkey_learn list`.
+
+Converting or recognizing code
+- "Convert this to Go", or "what made this file": call `shortkey_trace` with `path` (or `code`) and `to_lang`,
+  then make the call it returns. Or, when you know the template, `shortkey_run` with `to_lang`.
+- If the hook notes that a file you wrote matches a template, use `shortkey_run` for that task from then on.
 
 Rules
 - Servers and Flutter apps are only written; tell the user the start command from the result.

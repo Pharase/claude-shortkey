@@ -1,6 +1,7 @@
 {
   "id": "java-cli-skeleton",
   "lang": "java",
+  "family": "cli-skeleton",
   "desc": "Java: command-line tool skeleton (-o/--output, -v, -h)",
   "tags": [
     "cli",

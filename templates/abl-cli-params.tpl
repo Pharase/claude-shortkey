@@ -1,6 +1,7 @@
 {
   "id": "abl-cli-params",
   "lang": "abl",
+  "family": "cli-skeleton",
   "desc": "OpenEdge ABL: batch program skeleton that reads key=value options from -param (SESSION:PARAMETER)",
   "tags": [
     "cli",
