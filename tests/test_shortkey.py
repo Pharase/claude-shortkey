@@ -90,7 +90,7 @@ class ShortkeyTest(unittest.TestCase):
         cls.c = Client(env)
         r = cls.c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                      "clientInfo": {"name": "test", "version": "0"}})
-        assert r["result"]["serverInfo"]["name"] == "claude-shortkey"
+        assert r["result"]["serverInfo"]["name"] == "skc"
         cls.c.rpc("notifications/initialized", notify=True)
 
     @classmethod

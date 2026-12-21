@@ -1,11 +1,11 @@
-# claude-shortkey
+# SKC (Shortkey Code)
 
-`v0.3.0` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md)
+`v0.3.1` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
 When Claude writes a script, every line costs output tokens, the most expensive kind.
-With **claude-shortkey**, Claude sends only a few words (the task and the language), gets back a
+With **SKC (Shortkey Code)**, Claude sends only a few words (the task and the language), gets back a
 **template id and its variable names**, then sends **only the variable values**. The plugin fills
 the template, writes the file, runs it, and returns a short, trimmed result.
 
@@ -39,7 +39,19 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 
 ```text
 /plugin marketplace add Pharase/claude-shortkey
-/plugin install claude-shortkey@claude-shortkey
+/plugin install skc@skc
+```
+
+The repository keeps its name; the plugin and its marketplace are both called `skc`.
+If you installed the old `claude-shortkey` plugin, remove it and its marketplace first:
+`/plugin uninstall claude-shortkey@claude-shortkey`, then `/plugin marketplace remove claude-shortkey`.
+Your templates, stats and learned data in `~/.claude-shortkey/` are kept.
+
+**VS Code:** install the Claude Code extension, then type the two commands above in its prompt box,
+or open this link to go straight to the install dialog:
+
+```text
+vscode://anthropic.claude-code/install-plugin?plugin=skc&marketplace=Pharase/claude-shortkey
 ```
 
 Restart Claude Code. You get:

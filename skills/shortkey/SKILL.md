@@ -3,7 +3,7 @@ name: shortkey
 description: Use before writing any small, common script (fetch a URL, summarize a CSV, query JSON or SQLite, find/rename files, grep logs, regex extract, backups, simple HTTP API server, CLI skeleton, Flutter screens, ABL batch programs) in Python, JS/TS, Bash, Go, Rust, Java, C#, C/C++, Ruby, PHP, PowerShell, R, Lua, Kotlin, Dart/Flutter or OpenEdge ABL. Fills a stored template instead of writing code, to save output tokens.
 ---
 
-# shortkey: fill templates instead of writing code
+# SKC (Shortkey Code): fill templates instead of writing code
 
 Writing code costs output tokens. For common scripts, let the shortkey tools do it.
 
