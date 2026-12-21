@@ -1,6 +1,6 @@
 ---
 name: shortkey
-description: Use before writing any small, common script (fetch a URL, summarize a CSV, query JSON or SQLite, find/rename files, grep logs, regex extract, backups, simple HTTP API server, CLI skeleton) in Python, JavaScript, Bash or Go. Fills a stored template instead of writing code, to save output tokens.
+description: Use before writing any small, common script (fetch a URL, summarize a CSV, query JSON or SQLite, find/rename files, grep logs, regex extract, backups, simple HTTP API server, CLI skeleton, Flutter screens, ABL batch programs) in Python, JS/TS, Bash, Go, Rust, Java, C#, C/C++, Ruby, PHP, PowerShell, R, Lua, Kotlin, Dart/Flutter or OpenEdge ABL. Fills a stored template instead of writing code, to save output tokens.
 ---
 
 # shortkey: fill templates instead of writing code
@@ -8,7 +8,7 @@ description: Use before writing any small, common script (fetch a URL, summarize
 Writing code costs output tokens. For common scripts, let the shortkey tools do it.
 
 1. **Find.** Call `shortkey_find` with 2-6 words and the language,
-   e.g. `{"task": "csv summary", "lang": "python"}`.
+   e.g. `{"task": "csv summary", "lang": "python"}`. Aliases like py, node, ts, pwsh, golang and progress work.
 2. **Run.** If a result fits, call `shortkey_run` with the `id` and **only the vars you change**.
    Defaults cover the rest. Vars marked `*` are required.
    Example: `{"id": "py-csv-summary", "vars": {"path": "sales.csv"}}`
@@ -17,11 +17,13 @@ Writing code costs output tokens. For common scripts, let the shortkey tools do 
 4. **No match?**
    - If `shortkey_generate` is set up, call it once, then `shortkey_run` the new id.
    - Otherwise write the code yourself. If the task is likely to come back, save it with
-     `shortkey_save` (JSON header, a line `---`, then code with `{{var}}` placeholders;
-     use `{{var|q}}` for quoted strings, `{{var|sh}}` for shell args, `"type": "int"` for numbers).
+     `shortkey_save` (JSON header with 5-8 tags, a line `---`, then code with `{{var}}` placeholders;
+     use `{{var|q}}` for string literals, `"type": "int"` for numbers).
+   - Code you write or run often is also learned automatically. Check with `shortkey_learn list`.
 
 Rules
-- Server templates (`server: not auto-run`) are only written; tell the user the start command.
-- Rename and delete style templates default to dry runs; ask the user before setting `apply=1`.
+- Servers and Flutter apps are only written; tell the user the start command from the result.
+- Results marked `untested` (Dart, Flutter, ABL): mention that to the user, and check the output.
+- Rename templates default to dry runs; ask the user before setting `apply=1`.
 - Pass `cwd` when the user's files are not in the server's working folder.
 - Skip shortkey for one-line commands or code that is mostly custom logic: it saves nothing there.

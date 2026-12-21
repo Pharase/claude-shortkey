@@ -1,0 +1,17 @@
+{
+  "description": "claude-shortkey: learn templates from code that Claude writes or runs often",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/server/learn.py\" hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

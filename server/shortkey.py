@@ -22,7 +22,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -36,40 +36,48 @@ GEN_PROVIDER = os.environ.get("SHORTKEY_PROVIDER", "anthropic")  # anthropic | o
 GEN_MODEL = os.environ.get("SHORTKEY_MODEL", "claude-haiku-5-5")
 GEN_URL = os.environ.get("SHORTKEY_API_URL", "")
 
-LANG_ALIASES = {
-    "py": "python", "python3": "python", "python": "python",
-    "js": "javascript", "node": "javascript", "nodejs": "javascript", "javascript": "javascript",
-    "ts": "typescript", "typescript": "typescript",
-    "sh": "bash", "shell": "bash", "bash": "bash",
-    "go": "go", "golang": "go",
-    "rb": "ruby", "ruby": "ruby",
-    "php": "php",
-}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import indexer  # noqa: E402
+import learn  # noqa: E402
+
+LANG_ALIASES = indexer.LANG_ALIASES
+# Each runner is a list of steps; each step is a command. "{file}" = source file,
+# "{bin}" = compiled binary next to it. "a|b" in the program slot = first one installed.
 RUNNERS = {
-    "python": ["python3", "{file}"],
-    "javascript": ["node", "{file}"],
-    "typescript": ["npx", "--yes", "tsx", "{file}"],
-    "bash": ["bash", "{file}"],
-    "go": ["go", "run", "{file}"],
-    "ruby": ["ruby", "{file}"],
-    "php": ["php", "{file}"],
+    "python": [["python3|python|py", "{file}"]],
+    "javascript": [["node", "{file}"]],
+    "typescript": [["tsx|npx", "{file}"]],
+    "bash": [["bash", "{file}"]],
+    "go": [["go", "run", "{file}"]],
+    "ruby": [["ruby", "{file}"]],
+    "php": [["php", "{file}"]],
+    "rust": [["rustc", "-O", "--edition", "2021", "{file}", "-o", "{bin}"], ["{bin}"]],
+    "java": [["java", "{file}"]],
+    "csharp": [["dotnet", "run", "{file}", "--"]],
+    "c": [["gcc|cc|clang", "-O2", "-std=c11", "{file}", "-o", "{bin}", "-lm"], ["{bin}"]],
+    "cpp": [["g++|c++|clang++", "-O2", "-std=c++17", "{file}", "-o", "{bin}"], ["{bin}"]],
+    "powershell": [["pwsh|powershell", "-NoProfile", "-NonInteractive", "-File", "{file}"]],
+    "r": [["Rscript", "{file}"]],
+    "lua": [["lua|lua5.4|lua5.3|luajit", "{file}"]],
+    "kotlin": [["kotlin", "{file}"]],
+    "abl": [["_progres", "-b", "-p", "{file}"]],
+    "dart": [["dart", "run", "{file}"]],
+    "flutter": [["flutter", "run", "-t", "{file}"]],
 }
-EXT = {"python": "py", "javascript": "mjs", "typescript": "ts", "bash": "sh",
-       "go": "go", "ruby": "rb", "php": "php"}
+EXT = {"python": "py", "javascript": "mjs", "typescript": "mts", "bash": "sh", "go": "go",
+       "ruby": "rb", "php": "php", "rust": "rs", "java": "java", "csharp": "cs", "c": "c",
+       "cpp": "cpp", "powershell": "ps1", "r": "R", "lua": "lua", "kotlin": "main.kts",
+       "abl": "p", "dart": "dart", "flutter": "dart"}
+NO_AUTORUN_LANGS = {"flutter"}  # apps that need a device/emulator
 
 PH = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|\s*([a-z]+)\s*)?\}\}")
-STOP = set("a an the to of in on for and or with from into by using use make create write "
-           "script code program me my it that this some all".split())
 
 
 def log(*a):
     print("[shortkey]", *a, file=sys.stderr, flush=True)
 
 
-def norm_lang(lang):
-    if not lang:
-        return ""
-    return LANG_ALIASES.get(str(lang).strip().lower(), str(lang).strip().lower())
+norm_lang = indexer.norm_lang
 
 
 # ---------------------------------------------------------------- templates
@@ -127,24 +135,29 @@ def load_templates():
     return out
 
 
-def words(s):
-    return [w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP and len(w) > 1]
+_INDEX = {"sig": None, "index": None}
 
 
-def score(tpl, task_words):
-    tags = {w for t in tpl["tags"] for w in words(t)}
-    idw = set(words(tpl["id"]))
-    desc = set(words(tpl["desc"]))
-    s = 0
-    for w in task_words:
-        stem = w.rstrip("s") if len(w) > 3 else w
-        if w in tags or stem in tags:
-            s += 3
-        elif w in idw or stem in idw:
-            s += 2
-        elif w in desc or stem in desc:
-            s += 1
-    return s
+def _signature():
+    files = []
+    for d in template_dirs():
+        if d.is_dir():
+            files += [(str(f), f.stat().st_mtime_ns) for f in d.glob("*.tpl")]
+    try:
+        runs = STATS_FILE.stat().st_mtime_ns
+    except OSError:
+        runs = 0
+    return tuple(sorted(files)), runs
+
+
+def get_index():
+    """The search index, rebuilt whenever a template file or the usage stats change."""
+    sig = _signature()
+    if sig != _INDEX["sig"]:
+        _INDEX["index"] = indexer.TemplateIndex(load_templates(), load_stats().get("by_template", {}),
+                                                min_score=float(os.environ.get("SHORTKEY_MIN_SCORE", "2.5")))
+        _INDEX["sig"] = sig
+    return _INDEX["index"]
 
 
 def var_sig(tpl):
@@ -157,18 +170,46 @@ def var_sig(tpl):
     return ", ".join(parts) or "(none)"
 
 
-def apply_filter(v, f):
+_U4 = re.compile(r"(?<!\\)((?:\\\\)*)\\u([0-9a-fA-F]{4})")
+
+
+def quote_for(lang, v):
+    """A string literal for `v` that is valid (and not interpolated) in `lang`."""
+    s = str(v)
+    if lang == "bash":
+        return shlex.quote(s)
+    if lang == "powershell":                       # single quotes: no escapes, no $ expansion
+        return "'" + s.replace("'", "''") + "'"
+    if lang == "abl":                              # ~ is the escape char; { starts an include
+        out = s.replace("~", "~~").replace('"', '~"').replace("\\", "~\\").replace("{", "~{")
+        return '"' + out.replace("\n", "~n").replace("\t", "~t").replace("\r", "~r") + '"'
+    if lang in ("rust", "lua", "php"):             # raw UTF-8; rewrite \uXXXX for control chars
+        j = json.dumps(s, ensure_ascii=False)
+        if lang == "php":
+            return _U4.sub(lambda m: m.group(1) + "\\u{" + m.group(2) + "}", j).replace("$", "\\$")
+        if lang == "rust":
+            return _U4.sub(lambda m: m.group(1) + "\\u{" + m.group(2) + "}", j)
+        return _U4.sub(lambda m: m.group(1) + "\\" + str(int(m.group(2), 16)).zfill(3), j)
+    j = json.dumps(s)
+    if lang in ("kotlin", "dart", "flutter"):      # "$x" interpolates
+        return j.replace("$", "\\$")
+    if lang == "ruby":                             # "#{x}", "#@x", "#$x" interpolate
+        return j.replace("#", "\\#")
+    return j                                       # Python, JS/TS, Go, Java, C#, C, C++, R
+
+
+def apply_filter(v, f, lang=""):
     s = v if isinstance(v, str) else json.dumps(v) if isinstance(v, (list, dict)) else str(v)
     if not f or f == "raw":
         return s
-    if f == "q":        # quoted string literal (valid in Python, JS, Go, JSON)
-        return json.dumps(str(v))
+    if f == "q":        # string literal in the template's language
+        return quote_for(lang, v)
     if f == "sh":       # shell-safe single argument
         return shlex.quote(str(v))
     if f == "json":     # value as a JSON literal (lists, objects, null)
         return json.dumps(v)
-    if f == "jsonq":    # JSON text inside a quoted string, for json.loads(...)
-        return json.dumps(json.dumps(v))
+    if f == "jsonq":    # JSON text inside a string literal, for json.loads(...)
+        return quote_for(lang, json.dumps(v))
     if f == "upper":
         return s.upper()
     if f == "lower":
@@ -204,8 +245,36 @@ def render(tpl, values):
     if missing:
         raise ValueError(f"missing required vars: {', '.join(missing)}")
     unknown = sorted(set(values) - set(tpl["vars"]))
-    code = PH.sub(lambda m: apply_filter(final[m.group(1)], m.group(2)), tpl["body"])
+    code = PH.sub(lambda m: apply_filter(final[m.group(1)], m.group(2), tpl["lang"]), tpl["body"])
+    tpl["_final"] = final  # used to fill {{var}} in the template's own run command
     return code, unknown
+
+
+def resolve_steps(tpl, path):
+    """Return (steps, missing_program). Each step is a concrete argv list."""
+    raw = tpl.get("run") or RUNNERS.get(tpl["lang"])
+    if not raw:
+        return None, None
+    if isinstance(raw[0], str):
+        raw = [raw]
+    ext = "." + EXT.get(tpl["lang"], "")
+    stem = path.name[: -len(ext)] if path.name.endswith(ext) else path.stem
+    binp = str(path.with_name(stem + (".exe" if os.name == "nt" else "")))
+    steps = []
+    for step in raw:
+        prog, rest = step[0], list(step[1:])
+        if prog != "{bin}":
+            choices = prog.split("|")
+            prog = next((c for c in choices if shutil.which(c)), None)
+            if prog is None:
+                return None, choices[0]
+            if prog == "npx" and tpl["lang"] == "typescript":
+                rest = ["--yes", "tsx"] + rest
+        final = tpl.get("_final", {})
+        rest = [PH.sub(lambda m: apply_filter(final.get(m.group(1), ""), m.group(2), "bash"), a) for a in rest]
+        steps.append([a.replace("{file}", str(path)).replace("{bin}", binp).replace("{dir}", str(path.parent))
+                      for a in [prog] + rest])
+    return steps, None
 
 
 def clip(s, limit=MAX_OUT):
@@ -242,18 +311,17 @@ def add_stats(tpl_id, chars_saved):
 def t_find(args):
     task = args.get("task", "")
     lang = norm_lang(args.get("lang", ""))
-    limit = int(args.get("limit", 3))
-    tw = words(task)
-    tpls = [t for t in load_templates().values() if not lang or t["lang"] == lang]
-    ranked = sorted(((score(t, tw), t) for t in tpls), key=lambda x: (-x[0], x[1]["id"]))
-    hits = [(s, t) for s, t in ranked if s > 0][:limit]
+    hits = get_index().search(task, lang, top_k=int(args.get("limit", 3)))
     if not hits:
         return (f"no template for '{task}'" + (f" in {lang}" if lang else "") +
                 ". Options: shortkey_generate, or write the code yourself and shortkey_save it "
                 "if it will be reused.")
     lines = [f"{t['id']} [{t['lang']}] {t['desc']} | vars: {var_sig(t)}"
-             + ("" if t.get("autorun", True) else " | server: not auto-run")
-             for _, t in hits]
+             + (" | app: written, not auto-run" if t["lang"] in NO_AUTORUN_LANGS
+                else " | server: not auto-run" if not t.get("autorun", True) else "")
+             + (" | untested: review before relying on it" if t.get("untested") else "")
+             + (f" | {note}" if note else "")
+             for _, t, note in hits]
     return "\n".join(lines) + "\n(* = required. Call shortkey_run with id + only the vars you change.)"
 
 
@@ -288,32 +356,37 @@ def t_run(args):
 
     should_run = args.get("run")
     if should_run is None:
-        should_run = tpl.get("autorun", True)
-    if not should_run:
-        cmd = tpl.get("run") or RUNNERS.get(tpl["lang"])
-        if cmd:
-            msg.append("not run. start with: " + " ".join(c.replace("{file}", str(path)) for c in cmd))
+        should_run = tpl.get("autorun", tpl["lang"] not in NO_AUTORUN_LANGS)
+    steps, missing = resolve_steps(tpl, path)
+    if missing:
+        msg.append(f"not run: '{missing}' is not installed")
         return "\n".join(msg)
-
-    cmd = [c.replace("{file}", str(path)) for c in (tpl.get("run") or RUNNERS.get(tpl["lang"], []))]
-    if not cmd:
+    if not steps:
         msg.append(f"no runner known for {tpl['lang']}")
         return "\n".join(msg)
-    cmd += [str(a) for a in tpl.get("run_args", [])] + [str(a) for a in args.get("args", [])]
-    if not shutil.which(cmd[0]):
-        msg.append(f"not run: '{cmd[0]}' is not installed")
+    extra = [str(a) for a in tpl.get("run_args", [])] + [str(a) for a in args.get("args", [])]
+    steps[-1] = steps[-1] + extra
+    if not should_run:
+        msg.append("not run. start with: " + " && ".join(" ".join(shlex.quote(a) for a in st) for st in steps))
         return "\n".join(msg)
+
     timeout = int(args.get("timeout", RUN_TIMEOUT))
     t0 = time.time()
-    try:
-        p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
-                           timeout=timeout, stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired as e:
-        out_s = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-        msg.append(f"timeout after {timeout}s")
-        if out_s:
-            msg.append("--- stdout ---\n" + clip(out_s))
-        return "\n".join(msg)
+    for i, cmd in enumerate(steps):
+        last = i == len(steps) - 1
+        try:
+            p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
+                               timeout=timeout, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired as e:
+            out_s = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+            msg.append(f"timeout after {timeout}s" + ("" if last else " (build step)"))
+            if out_s:
+                msg.append("--- stdout ---\n" + clip(out_s))
+            return "\n".join(msg)
+        if not last and p.returncode != 0:
+            msg.append(f"build failed (exit {p.returncode})")
+            msg.append("--- build output ---\n" + clip((p.stdout + p.stderr).rstrip()))
+            return "\n".join(msg)
     msg.append(f"exit {p.returncode} in {time.time() - t0:.1f}s")
     if p.stdout.strip():
         msg.append("--- stdout ---\n" + clip(p.stdout.rstrip()))
@@ -328,7 +401,8 @@ def t_show(args):
     if tid not in tpls:
         raise ValueError(f"unknown template '{tid}'")
     t = tpls[tid]
-    return f"{t['id']} [{t['lang']}] {t['desc']}\nvars: {var_sig(t)}\n---\n{t['body']}"
+    src = f"\nsource: {t['source_url']} ({t.get('license', '?')})" if t.get("source_url") else ""
+    return f"{t['id']} [{t['lang']}] {t['desc']}\nvars: {var_sig(t)}{src}\n---\n{t['body']}"
 
 
 def save_template_text(text, overwrite=False):
@@ -341,9 +415,17 @@ def save_template_text(text, overwrite=False):
     return tpl, dest
 
 
+def tag_hint(tpl):
+    n = len(tpl.get("tags", []))
+    if n < 5:
+        return (f" | note: only {n} tags; add 5-8 (verbs like fetch/parse, nouns like csv/folder, "
+                "formats like json) so shortkey_find can match it")
+    return ""
+
+
 def t_save(args):
     tpl, dest = save_template_text(args.get("template", ""), bool(args.get("overwrite")))
-    return f"saved {tpl['id']} [{tpl['lang']}] -> {dest} | vars: {var_sig(tpl)}"
+    return f"saved {tpl['id']} [{tpl['lang']}] -> {dest} | vars: {var_sig(tpl)}" + tag_hint(tpl)
 
 
 GEN_PROMPT = """Write a reusable code template.
@@ -353,7 +435,8 @@ Language: {lang}
 Output ONLY this format, no markdown fences, no commentary:
 1) A JSON object on the first lines with keys:
    "id" (lowercase, dashes, start with "gen-"), "lang", "desc" (one line),
-   "tags" (5-10 search keywords), "vars" (object: name -> {{"default": value, "desc": "..."}}).
+   "tags" (5-8 descriptive search words: verbs like fetch/parse/convert, nouns like csv/folder/user,
+   formats like json/xml), "vars" (object: name -> {{"default": value, "desc": "..."}}).
 2) A line containing only ---
 3) The complete runnable program. Put every value a user may want to change
    (paths, urls, names, numbers) behind a placeholder {{{{name}}}}.
@@ -411,7 +494,7 @@ def t_generate(args):
     tpl = parse_template(raw)
     if args.get("save", True):
         tpl, dest = save_template_text(raw, overwrite=True)
-        return f"generated + saved {tpl['id']} [{tpl['lang']}] {tpl['desc']} | vars: {var_sig(tpl)}"
+        return f"generated + saved {tpl['id']} [{tpl['lang']}] {tpl['desc']} | vars: {var_sig(tpl)}" + tag_hint(tpl)
     return f"generated {tpl['id']} (not saved) | vars: {var_sig(tpl)}"
 
 
@@ -429,7 +512,7 @@ TOOLS = [
      "description": "Find a ready code template for a small task. Send a few words + language; get ids and var names. Use before writing common scripts.",
      "inputSchema": {"type": "object", "properties": {
          "task": {"type": "string", "description": "2-6 words, e.g. 'csv summary'"},
-         "lang": {"type": "string", "description": "python, javascript, bash, go..."},
+         "lang": {"type": "string", "description": "python, js, ts, bash, go, rust, java, c#, c, cpp, ruby, php, powershell, r, lua, kotlin, dart, flutter, abl"},
          "limit": {"type": "integer", "default": 3}}, "required": ["task"]},
      "fn": t_find},
     {"name": "shortkey_run",
@@ -449,7 +532,7 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
      "fn": t_show},
     {"name": "shortkey_save",
-     "description": "Save code you wrote as a reusable template: JSON header, line '---', code with {{var}} / {{var|q}} placeholders.",
+     "description": "Save code you wrote as a reusable template: JSON header (id, lang, desc, 5-8 tags, vars), line '---', code with {{var}} / {{var|q}} placeholders.",
      "inputSchema": {"type": "object", "properties": {
          "template": {"type": "string"}, "overwrite": {"type": "boolean", "default": False}},
          "required": ["template"]},
@@ -465,6 +548,24 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}},
      "fn": t_stats},
 ]
+def t_learn(args):
+    action = args.get("action", "list")
+    if action == "list":
+        return learn.list_learned(int(args.get("limit", 10)))
+    if action == "forget":
+        return learn.forget(args.get("id", ""))
+    if action == "promote":
+        return learn.promote(args.get("id", ""))
+    raise ValueError("action must be list, forget or promote")
+
+
+TOOLS.append(
+    {"name": "shortkey_learn",
+     "description": "Templates learned from code you write/run often. list | forget <id> | promote <fingerprint>.",
+     "inputSchema": {"type": "object", "properties": {
+         "action": {"type": "string", "enum": ["list", "forget", "promote"]},
+         "id": {"type": "string"}}, "required": ["action"]},
+     "fn": t_learn})
 TOOL_MAP = {t["name"]: t for t in TOOLS}
 
 

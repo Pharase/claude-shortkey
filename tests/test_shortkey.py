@@ -98,7 +98,7 @@ class ShortkeyTest(unittest.TestCase):
         tools = self.c.rpc("tools/list")["result"]["tools"]
         self.assertEqual({t["name"] for t in tools},
                          {"shortkey_find", "shortkey_run", "shortkey_show", "shortkey_save",
-                          "shortkey_generate", "shortkey_stats"})
+                          "shortkey_generate", "shortkey_stats", "shortkey_learn"})
         self.assertTrue(all("fn" not in t for t in tools))
 
     def test_unknown_method(self):
