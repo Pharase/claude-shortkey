@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-claude-shortkey: an MCP server that saves Claude output tokens.
+SKC (Shortkey Code): an MCP server that saves Claude output tokens.
 
 Instead of Claude writing a whole script, it sends a tiny request
 (task + language), gets back a template id and its variable names,
@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -1016,7 +1016,7 @@ def handle(msg):
     if method == "initialize":
         result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
                   "capabilities": {"tools": {"listChanged": False}},
-                  "serverInfo": {"name": "claude-shortkey", "version": VERSION}}
+                  "serverInfo": {"name": "skc", "version": VERSION}}
     elif method == "ping":
         result = {}
     elif method == "tools/list":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tool-call overhead and hook latency for one checkout of claude-shortkey.
+"""Tool-call overhead and hook latency for one checkout of SKC (Shortkey Code).
 
     python3 benchmarks/overhead.py [--root DIR] [--out FILE.json]
 

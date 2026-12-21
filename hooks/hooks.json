@@ -1,5 +1,5 @@
 {
-  "description": "claude-shortkey: learn templates from code that Claude writes or runs often",
+  "description": "SKC (Shortkey Code): learn templates from code that Claude writes or runs often",
   "hooks": {
     "PostToolUse": [
       {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+- **New name: SKC (Shortkey Code).** The plugin and marketplace are now `skc`
+  (`/plugin install skc@skc`), because Claude Code reserves plugin names that start with `claude-`.
+  The marketplace has a `renames` entry from `claude-shortkey` to `skc`, a description, and the plugin
+  has a `displayName` and an icon. `claude plugin validate --strict` passes.
+- Nothing else changes: the tools are still `shortkey_*`, the environment variables still `SHORTKEY_*`,
+  and data stays in `~/.claude-shortkey/`.
+- README: VS Code install steps and a one-click install link.
+
 ## 0.3.0
 
 Measured numbers are in the README (Benchmarks) and `benchmarks/results.json`; the baseline is
