@@ -35,34 +35,30 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 
 ## Install
 
-### Claude Code (plugin)
+Needs Python 3.9 or newer on PATH.
+
+### Claude Code (terminal)
 
 ```text
 /plugin marketplace add Pharase/claude-shortkey
 /plugin install skc@skc
 ```
 
-The repository keeps its name; the plugin and its marketplace are both called `skc`.
-If you installed the old `claude-shortkey` plugin, remove it and its marketplace first:
-`/plugin uninstall claude-shortkey@claude-shortkey`, then `/plugin marketplace remove claude-shortkey`.
-Your templates, stats and learned data in `~/.claude-shortkey/` are kept.
+Then restart Claude Code.
 
-**VS Code:** install the Claude Code extension, then type the two commands above in its prompt box,
-or open this link to go straight to the install dialog:
+### VS Code (Claude Code extension)
+
+Install the **Claude Code** extension, type the same two commands in its prompt box, then reload the window.
+Or open this link to go straight to the install dialog:
 
 ```text
 vscode://anthropic.claude-code/install-plugin?plugin=skc&marketplace=Pharase/claude-shortkey
 ```
 
-Restart Claude Code. You get:
-- the MCP tools `shortkey_*`
-- a **skill** that tells Claude to look for a template before writing common scripts
-- the slash command **`/sk <task> [in <language>]`**, e.g. `/sk summarize sales.csv in python`
-- a **hook** that learns templates from code Claude writes or runs often
+### Claude Desktop
 
-### Claude Desktop or any other MCP client
-
-Clone the repo and add the server to the client's MCP config (for Claude Desktop: `claude_desktop_config.json`):
+Clone the repo, then add this to `claude_desktop_config.json`
+(macOS: `~/Library/Application Support/Claude/`, Windows: `%APPDATA%\Claude\`) and restart the app:
 
 ```json
 {
@@ -75,8 +71,31 @@ Clone the repo and add the server to the client's MCP config (for Claude Desktop
 }
 ```
 
-On Windows, use `"command": "python"` (or `"py"`) if `python3` is not on PATH.
-Auto-learning needs Claude Code hooks. In other clients, Claude can still save templates with `shortkey_save`.
+### Cursor
+
+Clone the repo, then add the same `mcpServers` block to `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project).
+
+### VS Code (GitHub Copilot agent mode)
+
+Clone the repo, then add this to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "shortkey": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["/absolute/path/to/claude-shortkey/server/shortkey.py"]
+    }
+  }
+}
+```
+
+### Continue (local models)
+
+See [docs/local-models.md](docs/local-models.md).
+
+On Windows, use `"command": "python"` (or `"py"`) if `python3` is not found.
 
 ---
 
