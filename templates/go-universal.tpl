@@ -53,6 +53,9 @@ func writeText(p, text string) error { return os.WriteFile(p, []byte(text), 0o64
 {{helpers}}
 
 func run(args []string) error {
+	// BODY: write only the core logic here. In scope: args ([]string), readText(p) (string, error), writeText(p, s) error, fmt, os; return an error to fail.
+	// VARS: body (required), imports and helpers (optional). Everything else stays as is.
+	// RETURNS: print results to stdout; errors are caught and exit with code 1.
 	{{body|indenttab}}
 	return nil
 }

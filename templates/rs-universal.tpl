@@ -46,6 +46,9 @@ fn write_text(p: &str, text: &str) -> Result<(), Box<dyn Error>> { Ok(fs::write(
 {{helpers}}
 
 fn run(args: Vec<String>) -> Result<(), Box<dyn Error>> {
+    // BODY: write only the core logic here. In scope: args (Vec<String>), read_text(p)?, write_text(p, s)?, fs, env; use ? or return Err to fail.
+    // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+    // RETURNS: print results to stdout; errors are caught and exit with code 1.
     {{body|indent4}}
     Ok(())
 }

@@ -53,6 +53,9 @@ end
 {{helpers}}
 
 local function main(args)
+  -- BODY: write only the core logic here. In scope: args (table), read_text(path), write_text(path, text); error() to fail.
+  -- VARS: body (required), imports and helpers (optional). Everything else stays as is.
+  -- RETURNS: print results to stdout; errors are caught and exit with code 1.
   {{body|indent2}}
 end
 

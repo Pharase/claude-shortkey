@@ -18,10 +18,17 @@ DEST={{dest|sh}}
 KEEP={{keep}}
 
 mkdir -p "$DEST"
-NAME="$(basename "$(cd "$SRC" && pwd)")"
-OUT="$DEST/${NAME}-$(date +%Y%m%d-%H%M%S).tar.gz"
+SRC_ABS="$(cd "$SRC" && pwd)"
+NAME="$(basename "$SRC_ABS")"
+PARENT="$(dirname "$SRC_ABS")"
 DEST_ABS="$(cd "$DEST" && pwd)"
-tar --exclude="$DEST_ABS" -czf "$OUT" -C "$(dirname "$(cd "$SRC" && pwd)")" "$NAME"
+OUT="$DEST_ABS/${NAME}-$(date +%Y%m%d-%H%M%S).tar.gz"
+# tar matches --exclude against member names (relative to PARENT), so exclude DEST by that name
+case "$DEST_ABS/" in
+  "$SRC_ABS"/*) EXCLUDE=(--exclude="${DEST_ABS#"$PARENT"/}") ;;
+  *) EXCLUDE=() ;;
+esac
+tar ${EXCLUDE[@]+"${EXCLUDE[@]}"} -czf "$OUT" -C "$PARENT" "$NAME"
 echo "created $OUT ($(du -h "$OUT" | cut -f1))"
 
 ls -1t "$DEST"/"$NAME"-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do

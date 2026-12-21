@@ -41,9 +41,10 @@ local function plain_replace(s)
   end
   return table.concat(out)
 end
-local p = assert(io.popen(string.format("find %q -maxdepth 1 -type f -printf '%%f\\n' | sort", dir)))
+local p = assert(io.popen(string.format("find %q -maxdepth 1 -type f 2>/dev/null | sort", dir)))
 local n = 0
-for name in p:lines() do
+for full in p:lines() do
+  local name = full:match("[^/]+$")
   if find ~= "" and name:find(find, 1, true) then
     local to = plain_replace(name)
     local exists = io.open(dir .. "/" .. to, "r")

@@ -36,7 +36,7 @@
 import 'dart:io';
 
 void main() {
-  final ext = ({{ext|q}} as String).replaceFirst(RegExp(r'^\.'), '');
+  final ext = {{ext|q}}.replaceFirst(RegExp(r'^\.'), '');
   final hits = <MapEntry<int, String>>[];
   for (final e in Directory({{root|q}}).listSync(recursive: true, followLinks: false)) {
     if (e is! File) continue;

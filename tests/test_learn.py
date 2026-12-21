@@ -1,4 +1,4 @@
-"""Auto-learning: code seen often becomes a template; secrets are never stored.
+"""Auto-learning: structural fingerprints, noise filters, parameterization, tags.
 
 Run:  python3 -m unittest tests.test_learn -v
 """
@@ -8,11 +8,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEARN = ROOT / "server" / "learn.py"
+sys.path.insert(0, str(ROOT / "server"))
+import learn  # noqa: E402
 
 SCRIPT = '''# Count lines in a log file that contain a word
 import sys
@@ -21,20 +24,17 @@ PATH = "{path}"
 WORD = "{word}"
 LIMIT = {limit}
 
-hits = 0
+{hits} = 0
 with open(PATH, encoding="utf-8") as f:
     for line in f:
         if WORD in line:
-            hits += 1
-print(f"{{hits}} lines contain {{WORD!r}}")
+            {hits} += 1
+print(f"{{{hits}}} lines contain {{WORD!r}}")
 '''
 
-SECRET = '''import urllib.request
-API_KEY = "sk-abc123def456ghi789jkl012mno345"
-URL = "https://api.example.com/v1/items"
-req = urllib.request.Request(URL, headers={"Authorization": "Bearer " + API_KEY})
-print(urllib.request.urlopen(req).status)
-'''
+
+def script(path="a.log", word="ERROR", limit=10, hits="hits"):
+    return SCRIPT.format(path=path, word=word, limit=limit, hits=hits)
 
 
 class LearnTest(unittest.TestCase):
@@ -42,105 +42,206 @@ class LearnTest(unittest.TestCase):
         self.home = Path(tempfile.mkdtemp())
         self.work = Path(tempfile.mkdtemp())
         self.env = dict(os.environ, SHORTKEY_HOME=str(self.home), SHORTKEY_LEARN_MIN="3")
+        self._old = os.environ.get("SHORTKEY_HOME")
+        os.environ["SHORTKEY_HOME"] = str(self.home)
 
     def tearDown(self):
+        if self._old is None:
+            os.environ.pop("SHORTKEY_HOME", None)
+        else:
+            os.environ["SHORTKEY_HOME"] = self._old
         shutil.rmtree(self.home)
         shutil.rmtree(self.work)
 
     def hook(self, payload):
-        p = subprocess.run([sys.executable, str(LEARN), "hook"], input=json.dumps(payload),
-                           capture_output=True, text=True, env=self.env, timeout=30)
+        p = subprocess.run([sys.executable, "-S", str(LEARN), "hook"], input=json.dumps(payload),
+                           capture_output=True, text=True, env=self.env, timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
 
-    def write_event(self, name, code):
-        f = self.work / name
+    def write_event(self, rel, code):
+        f = self.work / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(code)
-        self.hook({"tool_name": "Write", "tool_input": {"file_path": str(f), "content": code}, "cwd": str(self.work)})
+        return self.hook({"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(self.work)})
 
     def templates(self):
-        return sorted((self.home / "templates").glob("*.tpl")) if (self.home / "templates").exists() else []
+        d = self.home / "templates"
+        return sorted(d.glob("auto-*.tpl")) if d.exists() else []
 
-    def test_learns_after_three_sightings_and_varies_changed_values(self):
-        self.write_event("count_hits.py", SCRIPT.format(path="a.log", word="ERROR", limit=10))
-        self.write_event("count_hits.py", SCRIPT.format(path="b.log", word="WARN", limit=10))
-        self.assertEqual(self.templates(), [], "not learned before the 3rd sighting")
+    def meta(self, i=0):
+        head, body = self.templates()[i].read_text().split("\n---\n", 1)
+        return json.loads(head), body
+
+    # ------------------------------------------------------------ learning
+    def test_learns_from_three_separate_occasions(self):
+        self.write_event("a/count_hits.py", script("a.log", "ERROR"))
+        self.write_event("b/count_hits.py", script("b.log", "WARN", hits="n"))       # other local name
+        self.assertEqual(self.templates(), [], "not learned before the 3rd occasion")
         (self.work / "c.log").write_text("x TIMEOUT\nok\nTIMEOUT again\n")
-        script = self.work / "count_hits.py"
-        script.write_text(SCRIPT.format(path="c.log", word="TIMEOUT", limit=10))
-        # third sighting comes from running it (Bash hook)
-        self.hook({"tool_name": "Bash", "tool_input": {"command": "cd /x && python3 count_hits.py"},
-                   "cwd": str(self.work)})
-        tpls = self.templates()
-        self.assertEqual(len(tpls), 1)
-        head, body = tpls[0].read_text().split("\n---\n", 1)
-        meta = json.loads(head)
+        (self.work / "c").mkdir()
+        (self.work / "c" / "count_hits.py").write_text(script("c.log", "TIMEOUT", hits="matches"))
+        self.hook({"tool_name": "Bash", "tool_input": {"command": "python3 c/count_hits.py"}, "cwd": str(self.work)})
+        self.assertEqual(len(self.templates()), 1, "different local names: same structure, one template")
+        meta, body = self.meta()
         self.assertTrue(meta["id"].startswith("auto-count-hits-"))
         self.assertEqual(set(meta["vars"]), {"path", "word"})          # LIMIT never changed: stays as is
         self.assertEqual(meta["vars"]["word"]["default"], "TIMEOUT")   # newest values are the defaults
         self.assertIn("{{path|q}}", body)
         self.assertIn("LIMIT = 10", body)
-        self.assertIn('print(f"{hits} lines', body)                     # f-string left untouched
+        self.assertIn("VARS: path (str, file or folder path)", body)  # constraint header for local models
+        self.assertIn("RETURNS:", body)
+        self.assertTrue(5 <= len(meta["tags"]) <= 8, meta["tags"])
+        self.assertIn("count", meta["tags"])
+        self.assertIn("Count lines in a log file", meta["desc"])
 
-        # the learned template is found and runs through the normal tools
-        sys.path.insert(0, str(ROOT / "server"))
-        os.environ["SHORTKEY_HOME"] = str(self.home)
         import importlib
         import shortkey
         importlib.reload(shortkey)
-        found = shortkey.t_find({"task": "count lines containing word in log", "lang": "python"})
-        self.assertIn(meta["id"], found)
+        for query in ("count lines containing word in log", "count hits in a log file"):
+            self.assertIn(meta["id"], shortkey.t_find({"task": query, "lang": "python"}), query)
         out = shortkey.t_run({"id": meta["id"], "vars": {"word": "TIMEOUT"}, "cwd": str(self.work)})
         self.assertIn("2 lines contain 'TIMEOUT'", out)
         self.assertIn("seen 3x", shortkey.t_learn({"action": "list"}))
 
-        # a 4th sighting with new values updates the same template
-        self.write_event("count_hits.py", SCRIPT.format(path="d.log", word="FATAL", limit=10))
-        meta2 = json.loads(self.templates()[0].read_text().split("\n---\n", 1)[0])
+        # a 4th occasion with new values updates the same template
+        self.write_event("d/count_hits.py", script("d.log", "FATAL"))
+        meta2, _ = self.meta()
         self.assertEqual(meta2["vars"]["word"]["default"], "FATAL")
         self.assertEqual(meta2["learned_from"], 4)
 
         # forget removes it and stops future learning of this shape
         self.assertIn("forgot", shortkey.t_learn({"action": "forget", "id": meta["id"]}))
         self.assertEqual(self.templates(), [])
-        for _ in range(3):
-            self.write_event("count_hits.py", SCRIPT.format(path="e.log", word="X", limit=10))
+        for d in "efg":
+            self.write_event(f"{d}/count_hits.py", script("e.log", "X"))
         self.assertEqual(self.templates(), [])
 
+    def test_edit_run_loop_on_one_file_is_one_occasion(self):
+        for i in range(6):   # Claude writes, edits and runs the same file in one session
+            self.write_event("loop/count_hits.py", script(f"{i}.log", f"W{i}"))
+        self.assertEqual(self.templates(), [])
+        self.assertIn("candidate 1/3", learn.list_learned())
+        # the same file on separate days does count
+        f = self.work / "loop" / "count_hits.py"
+        for day in (1, 2):
+            learn.observe(f, script("x.log", "Y"), "python", now=time.time() + day * 86400)
+        self.assertEqual(len(self.templates()), 1)
+
+    def test_structural_fingerprint(self):
+        a = "import os, sys\nfor root, dirs, files in os.walk('/a'):\n    for n in files:\n        print(os.path.join(root, n))\n"
+        b = "import sys\nimport os\n# list files\nfor r, ds, fs in os.walk(\"/b\"):\n    for x in fs:\n        print(os.path.join(r, x))\n"
+        c = b.replace("os.path.join", "os.path.relpath")
+        self.assertEqual(learn.fingerprint(a, "python"), learn.fingerprint(b, "python"))
+        self.assertNotEqual(learn.fingerprint(b, "python"), learn.fingerprint(c, "python"))
+        js1 = 'const fs = require("fs");\nconst FILE = "a";\nfor (const line of fs.readFileSync(FILE, "utf8").split("\\n")) {\n  console.log(line);\n}\n'
+        js2 = js1.replace("FILE", "p").replace("line", "l")
+        self.assertEqual(learn.fingerprint(js1, "javascript"), learn.fingerprint(js2, "javascript"))
+        php1 = '<?php\n$path = "a.txt";\n$n = count(file($path));\necho $n;\n'
+        php2 = '<?php\n$f = "b.txt";\n$total = count(file($f));\necho $total;\n'
+        self.assertEqual(learn.fingerprint(php1, "php"), learn.fingerprint(php2, "php"))
+
+    def test_fingerprint_is_fast(self):
+        code = script() * 15     # ~200 lines
+        t0 = time.perf_counter()
+        for _ in range(20):
+            learn.fingerprint(code, "python")
+        per_call_ms = (time.perf_counter() - t0) / 20 * 1000
+        self.assertLess(per_call_ms, 5.0)
+
+    # ------------------------------------------------------------ parameterization
+    def test_paths_urls_flags_and_ports_become_vars_even_when_constant(self):
+        code = '''import subprocess
+import urllib.request
+
+URL = "https://api.example.com/v1/items"
+OUT = "/var/data/items.json"
+PORT = 8080
+RETRIES = 3
+
+body = urllib.request.urlopen(URL).read()
+open(OUT, "wb").write(body)
+subprocess.run(["rsync", "--archive", OUT, "backup:/srv/"], check=True)
+print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
+'''
+        for d in "abc":
+            self.write_event(f"{d}/sync_items.py", code)
+        meta, body = self.meta()
+        v = meta["vars"]
+        self.assertEqual(v["url"]["desc"], "URL")
+        self.assertEqual(v["out"]["desc"], "file or folder path")
+        self.assertEqual(v["port"], {"default": 8080, "type": "int", "desc": "port number"})
+        self.assertIn("command-line flag", [x["desc"] for x in v.values()])
+        self.assertIn("RETRIES = 3", body)                 # constant, not a port: stays hard-coded
+        self.assertNotIn("subprocess", [k for k in v])
+        self.assertIn("http", meta["tags"])
+
+    def test_same_value_in_two_places_is_one_var(self):
+        code = 'import shutil\n\nSRC = "in/report.csv"\nshutil.copy("in/report.csv", "out/report.csv")\nprint("copied", "in/report.csv")\nprint("done")\nprint("ok")\n'
+        for d in "abc":
+            self.write_event(f"{d}/copy_report.py", code)
+        meta, body = self.meta()
+        self.assertEqual(body.count("{{src|q}}"), 3)
+
+    # ------------------------------------------------------------ noise & secrets
     def test_never_learns_secrets(self):
-        for _ in range(4):
-            self.write_event("call_api.py", SECRET)
+        bodies = [
+            'import urllib.request\nAPI_KEY = "sk-abc123def456ghi789jkl012mno345"\nURL = "https://x.io"\nprint(1)\nprint(2)\n',
+            'import requests\nTOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"\nprint(1)\nprint(2)\nprint(3)\n',
+            'import psycopg2\nDB = "postgres://admin:hunter2pass@db.internal:5432/app"\nconn = psycopg2.connect(DB)\nprint(conn)\nprint(1)\n',
+            'import os\npassword = "correct-horse-battery"\nprint(len(password))\nprint(1)\nprint(2)\n',
+        ]
+        for i, code in enumerate(bodies):
+            for d in "abc":
+                self.write_event(f"{d}/s{i}.py", code)
         self.assertEqual(self.templates(), [])
         db = self.home / "learn" / "observed.json"
-        self.assertFalse(db.exists() and "sk-abc123" in db.read_text())
+        text = db.read_text() if db.exists() else ""
+        for needle in ("sk-abc123", "eyJhbGci", "hunter2", "correct-horse"):
+            self.assertNotIn(needle, text)
 
-    def test_skips_generated_and_tiny_files(self):
+    def test_syntax_invalid_code_is_not_learned(self):
+        bad = script().replace("for line in f:", "for line in f")      # missing colon
+        for d in "abc":
+            self.write_event(f"{d}/broken.py", bad)
+        self.assertEqual(self.templates(), [])
+        self.assertIn("syntax check failed", learn.list_learned())
+        bad_js = 'const x = [1, 2;\nconsole.log(x);\nconsole.log(1);\nconsole.log(2);\nconsole.log(3);\n'
+        for d in "abc":
+            self.write_event(f"{d}/broken.js", bad_js)
+        self.assertEqual(self.templates(), [])
+
+    def test_skips_generated_tiny_and_opt_out(self):
         out = self.work / "shortkey_out"
-        out.mkdir()
-        for _ in range(4):
-            f = out / "x.py"
-            f.write_text(SCRIPT.format(path="a", word="b", limit=1))
-            self.hook({"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(self.work)})
-            self.write_event("tiny.py", "print(1)\n")
+        for d in "abc":
+            self.write_event(f"shortkey_out/{d}.py", script())
+            self.write_event(f"{d}/tiny.py", "print(1)\n")
         self.assertEqual(self.templates(), [])
-
-    def test_opt_out_and_bad_input(self):
         self.env["SHORTKEY_LEARN"] = "0"
-        for _ in range(4):
-            self.write_event("count_hits.py", SCRIPT.format(path="a.log", word="E", limit=1))
+        for d in "abc":
+            self.write_event(f"{d}/count_hits.py", script())
         self.assertEqual(self.templates(), [])
-        p = subprocess.run([sys.executable, str(LEARN), "hook"], input="not json", capture_output=True,
+        p = subprocess.run([sys.executable, "-S", str(LEARN), "hook"], input="not json", capture_output=True,
                            text=True, env=self.env)
         self.assertEqual(p.returncode, 0)  # a broken payload must never break the session
 
     def test_other_languages(self):
-        js = 'const fs = require("fs");\nconst FILE = "{f}";\nconst N = {n};\n' \
-             'const lines = fs.readFileSync(FILE, "utf8").split("\\n");\nconsole.log(lines.slice(0, N).join("\\n"));\n'
-        for f, n in (("a.txt", 3), ("b.txt", 5), ("c.txt", 7)):
-            self.write_event("head.js", js.format(f=f, n=n))
-        meta = json.loads(self.templates()[0].read_text().split("\n---\n", 1)[0])
+        js = ('const fs = require("fs");\nconst FILE = "{f}";\nconst N = {n};\n'
+              'const lines = fs.readFileSync(FILE, "utf8").split("\\n");\nconsole.log(lines.slice(0, N).join("\\n"));\n')
+        for d, f, n in (("a", "a.txt", 3), ("b", "b.txt", 5), ("c", "c.txt", 7)):
+            self.write_event(f"{d}/head.js", js.format(f=f, n=n))
+        meta, body = self.meta()
         self.assertEqual(meta["lang"], "javascript")
-        self.assertEqual(meta["vars"]["n"], {"default": 7, "type": "int"})
+        self.assertEqual(meta["vars"]["n"], {"default": 7, "type": "int", "desc": "value that changed between runs"})
         self.assertEqual(meta["vars"]["file"]["default"], "c.txt")
+        self.assertTrue(body.split("\n---\n")[-1].startswith("// shortkey learned template"))
+
+    def test_shebang_stays_first(self):
+        code = "#!/usr/bin/env python3\n" + script()
+        for d in "abc":
+            self.write_event(f"{d}/count_hits.py", code)
+        _, body = self.meta()
+        self.assertTrue(body.startswith("#!/usr/bin/env python3\n# shortkey learned template"))
 
 
 if __name__ == "__main__":

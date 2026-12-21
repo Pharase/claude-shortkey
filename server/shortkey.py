@@ -10,6 +10,7 @@ writes the file, runs it, and returns a short, truncated result.
 Pure Python standard library. No pip install needed.
 Protocol: MCP over stdio (newline-delimited JSON-RPC 2.0).
 """
+import hashlib
 import json
 import os
 import re
@@ -22,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -41,21 +42,19 @@ import indexer  # noqa: E402
 import learn  # noqa: E402
 
 LANG_ALIASES = indexer.LANG_ALIASES
-# Each runner is a list of steps; each step is a command. "{file}" = source file,
-# "{bin}" = compiled binary next to it. "a|b" in the program slot = first one installed.
+# Each runner is a list of steps; each step is a command. "{file}" = source file.
+# "a|b" in the program slot = first one installed. A step that is a list of commands
+# = alternatives, first whose program is installed wins (fast runtimes first).
 RUNNERS = {
     "python": [["python3|python|py", "{file}"]],
-    "javascript": [["node", "{file}"]],
-    "typescript": [["tsx|npx", "{file}"]],
+    "javascript": [[["bun", "{file}"], ["deno", "run", "-A", "{file}"], ["node", "{file}"]]],
+    "typescript": [[["bun", "{file}"], ["deno", "run", "-A", "{file}"], ["tsx", "{file}"],
+                    ["npx", "--yes", "tsx", "{file}"]]],
     "bash": [["bash", "{file}"]],
     "go": [["go", "run", "{file}"]],
     "ruby": [["ruby", "{file}"]],
     "php": [["php", "{file}"]],
-    "rust": [["rustc", "-O", "--edition", "2021", "{file}", "-o", "{bin}"], ["{bin}"]],
-    "java": [["java", "{file}"]],
     "csharp": [["dotnet", "run", "{file}", "--"]],
-    "c": [["gcc|cc|clang", "-O2", "-std=c11", "{file}", "-o", "{bin}", "-lm"], ["{bin}"]],
-    "cpp": [["g++|c++|clang++", "-O2", "-std=c++17", "{file}", "-o", "{bin}"], ["{bin}"]],
     "powershell": [["pwsh|powershell", "-NoProfile", "-NonInteractive", "-File", "{file}"]],
     "r": [["Rscript", "{file}"]],
     "lua": [["lua|lua5.4|lua5.3|luajit", "{file}"]],
@@ -64,6 +63,20 @@ RUNNERS = {
     "dart": [["dart", "run", "{file}"]],
     "flutter": [["flutter", "run", "-t", "{file}"]],
 }
+# Compiled languages: build into {out}, cached in ~/.claude-shortkey/bin_cache/<sha256 of source>.
+# A warm run skips the build entirely.
+EXE = ".exe" if os.name == "nt" else ""
+COMPILED = {
+    "rust": {"build": [["rustc", "-O", "--edition", "2021", "{file}", "-o", "{out}/prog" + EXE]],
+             "run": ["{out}/prog" + EXE]},
+    "c": {"build": [["gcc|cc|clang", "-O2", "-std=c11", "{file}", "-o", "{out}/prog" + EXE, "-lm"]],
+          "run": ["{out}/prog" + EXE]},
+    "cpp": {"build": [["g++|c++|clang++", "-O2", "-std=c++17", "{file}", "-o", "{out}/prog" + EXE]],
+            "run": ["{out}/prog" + EXE]},
+    "java": {"build": [["javac", "-d", "{out}", "{file}"]],
+             "run": ["java", "-cp", "{out}", "{main}"]},
+}
+BIN_CACHE_MAX = int(os.environ.get("SHORTKEY_BIN_CACHE_MAX", "200"))
 EXT = {"python": "py", "javascript": "mjs", "typescript": "mts", "bash": "sh", "go": "go",
        "ruby": "rb", "php": "php", "rust": "rs", "java": "java", "csharp": "cs", "c": "c",
        "cpp": "cpp", "powershell": "ps1", "r": "R", "lua": "lua", "kotlin": "main.kts",
@@ -122,7 +135,32 @@ def template_dirs():
     return dirs
 
 
+_TPL = {"templates": None, "dir_sig": None, "file_sig": None, "checked": 0.0}
+RELOAD_SECONDS = float(os.environ.get("SHORTKEY_RELOAD_SECONDS", "2"))
+
+
+def _dir_sig():
+    return tuple((str(d), d.stat().st_mtime_ns if d.is_dir() else 0) for d in template_dirs())
+
+
+def _file_sig():
+    return tuple(sorted((str(f), f.stat().st_mtime_ns) for d in template_dirs() if d.is_dir() for f in d.glob("*.tpl")))
+
+
+def invalidate_templates():
+    _TPL["templates"] = None
+
+
 def load_templates():
+    """All templates, kept in memory. Files are re-read only when one was added, removed
+    or changed (checked with stat calls at most every SHORTKEY_RELOAD_SECONDS)."""
+    now = time.monotonic()
+    if _TPL["templates"] is not None:
+        if now - _TPL["checked"] < RELOAD_SECONDS:
+            return _TPL["templates"]
+        _TPL["checked"] = now
+        if _dir_sig() == _TPL["dir_sig"] and _file_sig() == _TPL["file_sig"]:
+            return _TPL["templates"]
     out = {}
     for d in template_dirs():
         if not d.is_dir():
@@ -133,32 +171,22 @@ def load_templates():
                 out[t["id"]] = t
             except Exception as e:  # a broken template must not break the server
                 log(f"skip {f}: {e}")
+    _TPL.update(templates=out, dir_sig=_dir_sig(), file_sig=_file_sig(), checked=now)
     return out
 
 
-_INDEX = {"sig": None, "index": None}
-
-
-def _signature():
-    files = []
-    for d in template_dirs():
-        if d.is_dir():
-            files += [(str(f), f.stat().st_mtime_ns) for f in d.glob("*.tpl")]
-    try:
-        runs = STATS_FILE.stat().st_mtime_ns
-    except OSError:
-        runs = 0
-    return tuple(sorted(files)), runs
+_INDEX = {"templates": None, "index": None}
 
 
 def get_index():
-    """The search index, rebuilt whenever a template file or the usage stats change."""
-    sig = _signature()
-    if sig != _INDEX["sig"]:
-        searchable = {k: v for k, v in load_templates().items() if not v.get("universal")}
-        _INDEX["index"] = indexer.TemplateIndex(searchable, load_stats().get("by_template", {}),
+    """The search index, rebuilt only when the template set changes. Usage counts are
+    updated in place (see add_stats), not by rebuilding."""
+    tpls = load_templates()
+    if _INDEX["templates"] is not tpls:
+        searchable = {k: v for k, v in tpls.items() if not v.get("universal")}
+        _INDEX["index"] = indexer.TemplateIndex(searchable, dict(load_stats().get("by_template", {})),
                                                 min_score=float(os.environ.get("SHORTKEY_MIN_SCORE", "2.5")))
-        _INDEX["sig"] = sig
+        _INDEX["templates"] = tpls
     return _INDEX["index"]
 
 
@@ -256,31 +284,135 @@ def render(tpl, values):
     return code, unknown
 
 
-def resolve_steps(tpl, path):
-    """Return (steps, missing_program). Each step is a concrete argv list."""
-    raw = tpl.get("run") or RUNNERS.get(tpl["lang"])
+def _pick(step):
+    """argv for one runner step, or (None, missing program)."""
+    if step and isinstance(step[0], list):                 # alternatives
+        order = step
+        force = os.environ.get("SHORTKEY_JS_RUNTIME")    # e.g. node, bun, deno, tsx
+        if force:
+            order = sorted(step, key=lambda alt: alt[0] != force)
+        for alt in order:
+            if shutil.which(alt[0]):
+                return list(alt), None
+        return None, " or ".join(alt[0] for alt in step)
+    prog = step[0]
+    if prog.startswith("{"):
+        return list(step), None
+    choices = prog.split("|")
+    found = next((c for c in choices if shutil.which(c)), None)
+    return ([found] + list(step[1:]), None) if found else (None, choices[0])
+
+
+def _fill(argv, tpl, path, extra=None):
+    final = tpl.get("_final", {})
+    out = []
+    for a in argv:
+        a = PH.sub(lambda m: apply_filter(final.get(m.group(1), ""), m.group(2), "bash"), a)
+        a = a.replace("{file}", str(path)).replace("{dir}", str(path.parent))
+        for k, v in (extra or {}).items():
+            a = a.replace("{" + k + "}", v)
+        out.append(a)
+    return out
+
+
+def java_main_class(code):
+    m = re.search(r"class\s+(\w+)[^{]*\{(?:(?!\bclass\b)[\s\S])*?static\s+void\s+main\s*\(", code)
+    return m.group(1) if m else "Main"
+
+
+def _cache_dir(key):
+    return HOME / "bin_cache" / key[:2] / key
+
+
+def _evict_cache():
+    root = HOME / "bin_cache"
+    try:
+        entries = [d for sub in root.iterdir() if sub.is_dir() for d in sub.iterdir() if d.is_dir()]
+    except OSError:
+        return
+    if len(entries) <= BIN_CACHE_MAX:
+        return
+    entries.sort(key=lambda d: d.stat().st_mtime)
+    for d in entries[: len(entries) - BIN_CACHE_MAX]:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def plan(tpl, path, code=None):
+    """How to run a written template file.
+    Returns dict(build=[argv...], run=argv, cache=(tmp_dir, final_dir) or None, cached=bool)
+    or raises LookupError(missing program)."""
+    lang = tpl["lang"]
+    if lang in COMPILED and not tpl.get("run"):
+        spec = COMPILED[lang]
+        build = []
+        for st in spec["build"]:
+            argv, missing = _pick(st)
+            if missing:
+                raise LookupError(missing)
+            build.append(argv)
+        code = code if code is not None else path.read_text(encoding="utf-8")
+        key = hashlib.sha256(json.dumps([lang, build, code]).encode()).hexdigest()
+        final = _cache_dir(key)
+        extra = {"main": java_main_class(code) if lang == "java" else ""}
+        run = _fill(spec["run"], tpl, path, dict(extra, out=str(final)))
+        if (final / ".ok").exists():
+            os.utime(final)                                  # LRU
+            return {"build": [], "run": run, "cache": None, "cached": True}
+        tmp = final.parent / (key + f".tmp{os.getpid()}")
+        return {"build": [_fill(b, tpl, path, dict(extra, out=str(tmp))) for b in build], "run": run,
+                "cache": (tmp, final), "cached": False}
+    raw = tpl.get("run") or RUNNERS.get(lang)
     if not raw:
-        return None, None
+        raise LookupError(f"a runner for {lang}")
     if isinstance(raw[0], str):
         raw = [raw]
-    ext = "." + EXT.get(tpl["lang"], "")
-    stem = path.name[: -len(ext)] if path.name.endswith(ext) else path.stem
-    binp = str(path.with_name(stem + (".exe" if os.name == "nt" else "")))
     steps = []
-    for step in raw:
-        prog, rest = step[0], list(step[1:])
-        if prog != "{bin}":
-            choices = prog.split("|")
-            prog = next((c for c in choices if shutil.which(c)), None)
-            if prog is None:
-                return None, choices[0]
-            if prog == "npx" and tpl["lang"] == "typescript":
-                rest = ["--yes", "tsx"] + rest
-        final = tpl.get("_final", {})
-        rest = [PH.sub(lambda m: apply_filter(final.get(m.group(1), ""), m.group(2), "bash"), a) for a in rest]
-        steps.append([a.replace("{file}", str(path)).replace("{bin}", binp).replace("{dir}", str(path.parent))
-                      for a in [prog] + rest])
-    return steps, None
+    for st in raw:
+        argv, missing = _pick(st)
+        if missing:
+            raise LookupError(missing)
+        steps.append(_fill(argv, tpl, path))
+    return {"build": steps[:-1], "run": steps[-1], "cache": None, "cached": False}
+
+
+def prepare(tpl, path, code=None, timeout=RUN_TIMEOUT, cwd=None):
+    """Build if needed (using the binary cache). Returns (run_argv, note) or (None, error_message)."""
+    try:
+        p = plan(tpl, path, code)
+    except LookupError as e:
+        return None, f"not run: '{e.args[0]}' is not installed"
+    tmp_final = p["cache"]
+    if tmp_final:
+        shutil.rmtree(tmp_final[0], ignore_errors=True)
+        tmp_final[0].mkdir(parents=True, exist_ok=True)
+    for cmd in p["build"]:
+        try:
+            r = subprocess.run(cmd, cwd=str(cwd or path.parent), capture_output=True, text=True,
+                               timeout=timeout, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return None, f"timeout after {timeout}s (build step)"
+        if r.returncode != 0:
+            if tmp_final:
+                shutil.rmtree(tmp_final[0], ignore_errors=True)
+            return None, f"build failed (exit {r.returncode})\n--- build output ---\n" + clip((r.stdout + r.stderr).rstrip())
+    if tmp_final:
+        tmp, final = tmp_final
+        (tmp / ".ok").write_text("")
+        try:
+            os.replace(tmp, final)
+        except OSError:                                       # another process won the race
+            shutil.rmtree(tmp, ignore_errors=True)
+        _evict_cache()
+    return p["run"], ("cached build" if p["cached"] else "")
+
+
+def resolve_steps(tpl, path):
+    """Compatibility helper: (steps, missing). Compiled languages may include a cached build."""
+    try:
+        p = plan(tpl, path, path.read_text(encoding="utf-8") if path.exists() else "")
+    except LookupError as e:
+        return None, e.args[0]
+    return p["build"] + [p["run"]], None
 
 
 def clip(s, limit=MAX_OUT):
@@ -293,11 +425,18 @@ def clip(s, limit=MAX_OUT):
 
 # ---------------------------------------------------------------- stats
 
+_STATS = {"data": None}
+HANDWRITTEN_FILE = HOME / "learn" / "handwritten.json"
+
+
 def load_stats():
-    try:
-        return json.loads(STATS_FILE.read_text())
-    except Exception:
-        return {"runs": 0, "chars_saved": 0, "by_template": {}}
+    """Usage stats, read from disk once per process and then kept in memory."""
+    if _STATS["data"] is None:
+        try:
+            _STATS["data"] = json.loads(STATS_FILE.read_text())
+        except Exception:
+            _STATS["data"] = {"runs": 0, "chars_saved": 0, "by_template": {}}
+    return _STATS["data"]
 
 
 def add_stats(tpl_id, chars_saved):
@@ -305,26 +444,18 @@ def add_stats(tpl_id, chars_saved):
     st["runs"] += 1
     st["chars_saved"] += max(0, chars_saved)
     st["by_template"][tpl_id] = st["by_template"].get(tpl_id, 0) + 1
+    if _INDEX["index"] is not None:          # usage boost without rebuilding the index
+        _INDEX["index"].usage[tpl_id] = st["by_template"][tpl_id]
     try:
         HOME.mkdir(parents=True, exist_ok=True)
-        STATS_FILE.write_text(json.dumps(st))
+        tmp = STATS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st))
+        os.replace(tmp, STATS_FILE)
     except OSError as e:
         log("stats not saved:", e)
 
 
 # ---------------------------------------------------------------- tools
-
-def record_handwritten(tid):
-    """Count code that Claude wrote by hand although a template existed (shown in stats)."""
-    st = load_stats()
-    st.setdefault("handwritten", {})
-    st["handwritten"][tid] = st["handwritten"].get(tid, 0) + 1
-    try:
-        HOME.mkdir(parents=True, exist_ok=True)
-        STATS_FILE.write_text(json.dumps(st))
-    except OSError:
-        pass
-
 
 def t_find(args):
     task = args.get("task", "")
@@ -391,37 +522,33 @@ def t_run(args):
     should_run = args.get("run")
     if should_run is None:
         should_run = tpl.get("autorun", tpl["lang"] not in NO_AUTORUN_LANGS)
-    steps, missing = resolve_steps(tpl, path)
-    if missing:
-        msg.append(f"not run: '{missing}' is not installed")
-        return "\n".join(msg)
-    if not steps:
-        msg.append(f"no runner known for {tpl['lang']}")
-        return "\n".join(msg)
     extra = [str(a) for a in tpl.get("run_args", [])] + [str(a) for a in args.get("args", [])]
-    steps[-1] = steps[-1] + extra
     if not should_run:
+        try:
+            p = plan(tpl, path, code)
+        except LookupError as e:
+            msg.append(f"not written to run: '{e.args[0]}' is not installed")
+            return "\n".join(msg)
+        steps = p["build"] + [p["run"] + extra]
         msg.append("not run. start with: " + " && ".join(" ".join(shlex.quote(a) for a in st) for st in steps))
         return "\n".join(msg)
 
     timeout = int(args.get("timeout", RUN_TIMEOUT))
     t0 = time.time()
-    for i, cmd in enumerate(steps):
-        last = i == len(steps) - 1
-        try:
-            p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
-                               timeout=timeout, stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired as e:
-            out_s = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-            msg.append(f"timeout after {timeout}s" + ("" if last else " (build step)"))
-            if out_s:
-                msg.append("--- stdout ---\n" + clip(out_s))
-            return "\n".join(msg)
-        if not last and p.returncode != 0:
-            msg.append(f"build failed (exit {p.returncode})")
-            msg.append("--- build output ---\n" + clip((p.stdout + p.stderr).rstrip()))
-            return "\n".join(msg)
-    msg.append(f"exit {p.returncode} in {time.time() - t0:.1f}s")
+    cmd, note = prepare(tpl, path, code, timeout, cwd)
+    if cmd is None:
+        msg.append(note)
+        return "\n".join(msg)
+    try:
+        p = subprocess.run(cmd + extra, cwd=str(cwd), capture_output=True, text=True,
+                           timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired as e:
+        out_s = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        msg.append(f"timeout after {timeout}s")
+        if out_s:
+            msg.append("--- stdout ---\n" + clip(out_s))
+        return "\n".join(msg)
+    msg.append(f"exit {p.returncode} in {time.time() - t0:.1f}s" + (f" ({note})" if note else ""))
     if p.stdout.strip():
         msg.append("--- stdout ---\n" + clip(p.stdout.rstrip()))
     if p.stderr.strip():
@@ -445,7 +572,10 @@ def save_template_text(text, overwrite=False):
     dest = USER_TPL_DIR / f"{tpl['id']}.tpl"
     if dest.exists() and not overwrite:
         raise ValueError(f"template '{tpl['id']}' already exists (set overwrite=true)")
-    dest.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    os.replace(tmp, dest)
+    invalidate_templates()
     return tpl, dest
 
 
@@ -462,21 +592,59 @@ def t_save(args):
     return f"saved {tpl['id']} [{tpl['lang']}] -> {dest} | vars: {var_sig(tpl)}" + tag_hint(tpl)
 
 
-GEN_PROMPT = """Write a reusable code template.
+GEN_PROMPT = """You write ONE reusable code template. Follow the format exactly.
 Task: {task}
 Language: {lang}
 
-Output ONLY this format, no markdown fences, no commentary:
-1) A JSON object on the first lines with keys:
-   "id" (lowercase, dashes, start with "gen-"), "lang", "desc" (one line),
-   "tags" (5-8 descriptive search words: verbs like fetch/parse/convert, nouns like csv/folder/user,
-   formats like json/xml), "vars" (object: name -> {{"default": value, "desc": "..."}}).
-2) A line containing only ---
-3) The complete runnable program. Put every value a user may want to change
-   (paths, urls, names, numbers) behind a placeholder {{{{name}}}}.
-   For a string literal use {{{{name|q}}}} (inserts a quoted string). For numbers use {{{{name}}}}
-   and set "type": "int" in that var. For shell args use {{{{name|sh}}}}.
-Standard library only. Print a short, useful result. Defaults must make it run."""
+FORMAT (nothing before or after it, no markdown fences, no explanations):
+line 1..n: one JSON object with exactly these keys:
+  "id": lowercase words joined by dashes, starting with "gen-"
+  "lang": "{lang}"
+  "desc": one sentence saying what the program does
+  "tags": 5 to 8 lowercase search words (verbs like fetch, parse, convert; nouns like csv, folder; formats like json)
+  "vars": object; each key is a variable name, each value is {{"default": <value>, "desc": "<what it is>"}}
+          and add "type": "int" for whole numbers
+then a line with only: ---
+then the complete program.
+
+RULES for the program:
+- Standard library only. It must run as is with the default values.
+- Every value a user may change (file paths, URLs, names, numbers) is a placeholder:
+  {{{{name|q}}}} inserts a quoted string literal (do NOT add quotes around it),
+  {{{{name}}}} inserts a number (that var needs "type": "int").
+- Every placeholder name must be a key in "vars", and every key in "vars" must be used.
+- Print a short result to stdout.
+
+EXAMPLE (task: count lines in a file, language: python):
+{{"id": "gen-count-lines", "lang": "python", "desc": "Count the lines of a text file",
+ "tags": ["count", "lines", "file", "text", "read"],
+ "vars": {{"path": {{"default": "input.txt", "desc": "file to read"}}}}}}
+---
+with open({{{{path|q}}}}, encoding="utf-8") as f:
+    print(sum(1 for _ in f), "lines")
+"""
+
+
+def validate_generated(raw):
+    """Guardrails for small models: format, declared/used vars, defaults, tags, syntax."""
+    tpl = parse_template(raw)
+    used = {m.group(1) for m in PH.finditer(tpl["body"])}
+    problems = []
+    unused = sorted(set(tpl["vars"]) - used)
+    if unused:
+        problems.append(f"vars declared but never used: {unused}")
+    missing = [n for n, sp in tpl["vars"].items() if "default" not in sp]
+    if missing:
+        problems.append(f"vars without a default: {missing}")
+    if not 5 <= len(tpl.get("tags", [])) <= 8:
+        problems.append(f"need 5-8 tags, got {len(tpl.get('tags', []))}")
+    if not problems:
+        code, _ = render(tpl, {})
+        if not learn.syntax_ok(code, tpl["lang"]):
+            problems.append("the program has a syntax error")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return tpl
 
 
 def call_model(prompt):
@@ -485,7 +653,8 @@ def call_model(prompt):
         headers = {"content-type": "application/json"}
         if os.environ.get("SHORTKEY_API_KEY"):
             headers["authorization"] = "Bearer " + os.environ["SHORTKEY_API_KEY"]
-        body = {"model": GEN_MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": 2000}
+        body = {"model": GEN_MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": 2000,
+                "temperature": 0}
     else:
         key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("SHORTKEY_API_KEY")
         if not key:
@@ -494,7 +663,8 @@ def call_model(prompt):
                                "Or write the code yourself and call shortkey_save.")
         url = GEN_URL or "https://api.anthropic.com/v1/messages"
         headers = {"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
-        body = {"model": GEN_MODEL, "max_tokens": 2000, "messages": [{"role": "user", "content": prompt}]}
+        body = {"model": GEN_MODEL, "max_tokens": 2000, "temperature": 0,
+                "messages": [{"role": "user", "content": prompt}]}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
@@ -524,8 +694,19 @@ def t_generate(args):
     lang = norm_lang(args.get("lang", "python")) or "python"
     if not task:
         raise ValueError("task is required")
-    raw = clean_generated(call_model(GEN_PROMPT.format(task=task, lang=lang)))
-    tpl = parse_template(raw)
+    prompt = GEN_PROMPT.format(task=task, lang=lang)
+    error = None
+    for attempt in range(2):            # one retry that tells the model what was wrong
+        raw = clean_generated(call_model(prompt if not error else
+                                         prompt + f"\n\nYour previous answer was rejected: {error}\n"
+                                         "Answer again in exactly the FORMAT above."))
+        try:
+            tpl = validate_generated(raw)
+            break
+        except (ValueError, json.JSONDecodeError) as e:
+            error = str(e)
+    else:
+        raise ValueError(f"the model did not produce a valid template (twice): {error}. Nothing was saved.")
     if args.get("save", True):
         tpl, dest = save_template_text(raw, overwrite=True)
         return f"generated + saved {tpl['id']} [{tpl['lang']}] {tpl['desc']} | vars: {var_sig(tpl)}" + tag_hint(tpl)
@@ -534,14 +715,18 @@ def t_generate(args):
 
 def t_stats(args):
     st = load_stats()
+    try:
+        hand = json.loads(HANDWRITTEN_FILE.read_text())
+    except (OSError, ValueError):
+        hand = {}
     top = sorted(st["by_template"].items(), key=lambda x: -x[1])[:5]
     return (f"runs: {st['runs']} | code chars Claude did not write: {st['chars_saved']} "
             f"(~{st['chars_saved'] // 4} output tokens)\n"
             f"templates available: {len(load_templates())}\n"
             "top: " + (", ".join(f"{k}×{v}" for k, v in top) or "-")
             + ("\nwritten by hand although a template existed: "
-               + ", ".join(f"{k}×{v}" for k, v in sorted(st["handwritten"].items(), key=lambda x: -x[1])[:5])
-               if st.get("handwritten") else ""))
+               + ", ".join(f"{k}×{v}" for k, v in sorted(hand.items(), key=lambda x: -x[1])[:5])
+               if hand else ""))
 
 
 TOOLS = [
@@ -790,6 +975,7 @@ def t_learn(args):
     action = args.get("action", "list")
     if action == "list":
         return learn.list_learned(int(args.get("limit", 10)))
+    invalidate_templates()
     if action == "forget":
         return learn.forget(args.get("id", ""))
     if action == "promote":

@@ -2,12 +2,13 @@
   "meta": {
     "date": "2026-12-21",
     "python": "3.13.18",
+    "version": "0.3.0",
     "machine": "Linux x86_64, 2 CPUs"
   },
   "overall": {
     "templates": 166,
-    "output_saving_pct": 73.3,
-    "cost_saving_pct": 62.4,
+    "output_saving_pct": 73.4,
+    "cost_saving_pct": 62.7,
     "tool_definitions_tokens": 758
   },
   "languages": {
@@ -19,13 +20,13 @@
       "output_saving_pct": 68.5,
       "cost_saving_pct": 55.4,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 112,
-      "search_ms": 1.72,
-      "render_ms": 0.012,
-      "trace_ms": 0.09,
+      "universal_boilerplate_tokens": 190,
+      "search_ms": 0.09,
+      "render_ms": 0.004,
+      "trace_ms": 0.02,
       "run_ok": "9/9",
-      "cold_run_s": 0.04,
-      "warm_run_s": 0.04
+      "cold_run_s": 0.03,
+      "warm_run_s": 0.03
     },
     "javascript": {
       "templates": 3,
@@ -35,13 +36,13 @@
       "output_saving_pct": 63.5,
       "cost_saving_pct": 49.7,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 83,
-      "search_ms": 1.09,
-      "render_ms": 0.007,
-      "trace_ms": 0.05,
+      "universal_boilerplate_tokens": 158,
+      "search_ms": 0.09,
+      "render_ms": 0.008,
+      "trace_ms": 0.03,
       "run_ok": "2/2",
-      "cold_run_s": 0.08,
-      "warm_run_s": 0.07
+      "cold_run_s": 0.01,
+      "warm_run_s": 0.01
     },
     "typescript": {
       "templates": 10,
@@ -51,29 +52,29 @@
       "output_saving_pct": 57.9,
       "cost_saving_pct": 40.7,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 100,
-      "search_ms": 1.22,
+      "universal_boilerplate_tokens": 175,
+      "search_ms": 0.09,
       "render_ms": 0.005,
-      "trace_ms": 0.05,
+      "trace_ms": 0.02,
       "run_ok": "9/9",
-      "cold_run_s": 0.23,
-      "warm_run_s": 0.17
+      "cold_run_s": 0.01,
+      "warm_run_s": 0.01
     },
     "bash": {
       "templates": 2,
-      "avg_code_tokens": 96,
+      "avg_code_tokens": 122,
       "avg_out_tokens": 58,
       "avg_in_tokens": 94,
-      "output_saving_pct": 39.3,
-      "cost_saving_pct": 19.6,
+      "output_saving_pct": 52.5,
+      "cost_saving_pct": 37.0,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 39,
-      "search_ms": 1.17,
-      "render_ms": 0.006,
+      "universal_boilerplate_tokens": 112,
+      "search_ms": 0.07,
+      "render_ms": 0.004,
       "trace_ms": 0.04,
       "run_ok": "2/2",
-      "cold_run_s": 0.02,
-      "warm_run_s": 0.02
+      "cold_run_s": 0.01,
+      "warm_run_s": 0.01
     },
     "go": {
       "templates": 1,
@@ -83,13 +84,13 @@
       "output_saving_pct": 45.5,
       "cost_saving_pct": 32.0,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 102,
-      "search_ms": 0.78,
-      "render_ms": 0.006,
-      "trace_ms": 0.06,
+      "universal_boilerplate_tokens": 182,
+      "search_ms": 0.04,
+      "render_ms": 0.004,
+      "trace_ms": 0.02,
       "run_ok": "1/1",
-      "cold_run_s": 0.76,
-      "warm_run_s": 0.13
+      "cold_run_s": 0.5,
+      "warm_run_s": 0.11
     },
     "ruby": {
       "templates": 10,
@@ -99,13 +100,13 @@
       "output_saving_pct": 50.0,
       "cost_saving_pct": 30.0,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 65,
-      "search_ms": 1.16,
-      "render_ms": 0.009,
-      "trace_ms": 0.03,
+      "universal_boilerplate_tokens": 140,
+      "search_ms": 0.08,
+      "render_ms": 0.005,
+      "trace_ms": 0.02,
       "run_ok": "9/9",
-      "cold_run_s": 0.09,
-      "warm_run_s": 0.09
+      "cold_run_s": 0.06,
+      "warm_run_s": 0.06
     },
     "php": {
       "templates": 10,
@@ -115,13 +116,13 @@
       "output_saving_pct": 55.0,
       "cost_saving_pct": 37.2,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 103,
-      "search_ms": 1.21,
-      "render_ms": 0.011,
+      "universal_boilerplate_tokens": 181,
+      "search_ms": 0.07,
+      "render_ms": 0.006,
       "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 0.04,
-      "warm_run_s": 0.04
+      "cold_run_s": 0.02,
+      "warm_run_s": 0.02
     },
     "rust": {
       "templates": 10,
@@ -131,13 +132,13 @@
       "output_saving_pct": 78.7,
       "cost_saving_pct": 70.4,
       "search_top1_pct": 80,
-      "universal_boilerplate_tokens": 128,
-      "search_ms": 0.86,
-      "render_ms": 0.005,
-      "trace_ms": 0.06,
+      "universal_boilerplate_tokens": 208,
+      "search_ms": 0.14,
+      "render_ms": 0.009,
+      "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 0.41,
-      "warm_run_s": 0.47
+      "cold_run_s": 0.4,
+      "warm_run_s": 0.0
     },
     "java": {
       "templates": 10,
@@ -147,13 +148,13 @@
       "output_saving_pct": 76.9,
       "cost_saving_pct": 68.1,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 160,
-      "search_ms": 1.17,
-      "render_ms": 0.008,
-      "trace_ms": 0.05,
+      "universal_boilerplate_tokens": 242,
+      "search_ms": 0.08,
+      "render_ms": 0.007,
+      "trace_ms": 0.06,
       "run_ok": "9/9",
-      "cold_run_s": 0.84,
-      "warm_run_s": 0.88
+      "cold_run_s": 0.89,
+      "warm_run_s": 0.1
     },
     "csharp": {
       "templates": 10,
@@ -163,13 +164,13 @@
       "output_saving_pct": 64.4,
       "cost_saving_pct": 50.3,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 93,
-      "search_ms": 0.76,
-      "render_ms": 0.005,
-      "trace_ms": 0.03,
+      "universal_boilerplate_tokens": 170,
+      "search_ms": 0.13,
+      "render_ms": 0.009,
+      "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 0.53,
-      "warm_run_s": 0.43
+      "cold_run_s": 0.48,
+      "warm_run_s": 0.44
     },
     "c": {
       "templates": 10,
@@ -179,13 +180,13 @@
       "output_saving_pct": 85.0,
       "cost_saving_pct": 79.1,
       "search_top1_pct": 80,
-      "universal_boilerplate_tokens": 150,
-      "search_ms": 0.6,
-      "render_ms": 0.005,
-      "trace_ms": 0.03,
+      "universal_boilerplate_tokens": 234,
+      "search_ms": 0.12,
+      "render_ms": 0.01,
+      "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 0.09,
-      "warm_run_s": 0.09
+      "cold_run_s": 0.07,
+      "warm_run_s": 0.0
     },
     "cpp": {
       "templates": 10,
@@ -195,13 +196,13 @@
       "output_saving_pct": 82.7,
       "cost_saving_pct": 76.0,
       "search_top1_pct": 80,
-      "universal_boilerplate_tokens": 184,
-      "search_ms": 0.78,
+      "universal_boilerplate_tokens": 267,
+      "search_ms": 0.07,
       "render_ms": 0.007,
-      "trace_ms": 0.03,
+      "trace_ms": 0.04,
       "run_ok": "9/9",
-      "cold_run_s": 1.08,
-      "warm_run_s": 0.98
+      "cold_run_s": 0.86,
+      "warm_run_s": 0.0
     },
     "powershell": {
       "templates": 10,
@@ -211,13 +212,13 @@
       "output_saving_pct": 57.7,
       "cost_saving_pct": 40.3,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 98,
-      "search_ms": 1.19,
-      "render_ms": 0.007,
-      "trace_ms": 0.06,
+      "universal_boilerplate_tokens": 173,
+      "search_ms": 0.09,
+      "render_ms": 0.004,
+      "trace_ms": 0.02,
       "run_ok": "9/9",
-      "cold_run_s": 0.53,
-      "warm_run_s": 0.52
+      "cold_run_s": 0.5,
+      "warm_run_s": 0.45
     },
     "r": {
       "templates": 10,
@@ -227,29 +228,29 @@
       "output_saving_pct": 44.1,
       "cost_saving_pct": 21.7,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 83,
-      "search_ms": 0.66,
+      "universal_boilerplate_tokens": 158,
+      "search_ms": 0.11,
       "render_ms": 0.005,
       "trace_ms": 0.02,
       "run_ok": "10/10",
-      "cold_run_s": 0.2,
-      "warm_run_s": 0.21
+      "cold_run_s": 0.17,
+      "warm_run_s": 0.17
     },
     "lua": {
       "templates": 10,
-      "avg_code_tokens": 180,
+      "avg_code_tokens": 191,
       "avg_out_tokens": 60,
       "avg_in_tokens": 102,
-      "output_saving_pct": 66.8,
-      "cost_saving_pct": 55.5,
+      "output_saving_pct": 68.8,
+      "cost_saving_pct": 58.1,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 104,
-      "search_ms": 0.7,
-      "render_ms": 0.007,
-      "trace_ms": 0.04,
+      "universal_boilerplate_tokens": 178,
+      "search_ms": 0.1,
+      "render_ms": 0.008,
+      "trace_ms": 0.06,
       "run_ok": "10/10",
-      "cold_run_s": 0.01,
-      "warm_run_s": 0.01
+      "cold_run_s": 0.0,
+      "warm_run_s": 0.0
     },
     "kotlin": {
       "templates": 10,
@@ -259,26 +260,26 @@
       "output_saving_pct": 62.3,
       "cost_saving_pct": 47.4,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 87,
-      "search_ms": 1.19,
-      "render_ms": 0.006,
-      "trace_ms": 0.07,
+      "universal_boilerplate_tokens": 162,
+      "search_ms": 0.11,
+      "render_ms": 0.008,
+      "trace_ms": 0.06,
       "run_ok": "9/9",
-      "cold_run_s": 5.24,
-      "warm_run_s": 1.46
+      "cold_run_s": 4.54,
+      "warm_run_s": 1.23
     },
     "dart": {
       "templates": 10,
       "avg_code_tokens": 184,
       "avg_out_tokens": 60,
-      "avg_in_tokens": 143,
+      "avg_in_tokens": 122,
       "output_saving_pct": 67.1,
-      "cost_saving_pct": 51.5,
+      "cost_saving_pct": 53.8,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 110,
-      "search_ms": 1.08,
+      "universal_boilerplate_tokens": 188,
+      "search_ms": 0.15,
       "render_ms": 0.008,
-      "trace_ms": 0.04,
+      "trace_ms": 0.06,
       "run_ok": "not run",
       "cold_run_s": null,
       "warm_run_s": null
@@ -291,10 +292,10 @@
       "output_saving_pct": 87.6,
       "cost_saving_pct": 81.1,
       "search_top1_pct": 100,
-      "universal_boilerplate_tokens": 177,
-      "search_ms": 1.0,
-      "render_ms": 0.011,
-      "trace_ms": 0.06,
+      "universal_boilerplate_tokens": 256,
+      "search_ms": 0.06,
+      "render_ms": 0.007,
+      "trace_ms": 0.04,
       "run_ok": "not run",
       "cold_run_s": null,
       "warm_run_s": null
@@ -307,13 +308,31 @@
       "output_saving_pct": 82.9,
       "cost_saving_pct": 74.6,
       "search_top1_pct": 90,
-      "universal_boilerplate_tokens": 43,
-      "search_ms": 1.12,
-      "render_ms": 0.009,
-      "trace_ms": 0.06,
+      "universal_boilerplate_tokens": 124,
+      "search_ms": 0.07,
+      "render_ms": 0.006,
+      "trace_ms": 0.03,
       "run_ok": "not run",
       "cold_run_s": null,
       "warm_run_s": null
+    }
+  },
+  "overhead": {
+    "find_ms": 0.1,
+    "render_ms": 0.496,
+    "trace_ms": 0.027,
+    "hook_learn_ms": 43.3,
+    "hook_match_ms": 43.8,
+    "hook_work_ms": 1.369,
+    "compile_warm_s": {
+      "rs": 0.002,
+      "c": 0.006,
+      "cpp": 0.003,
+      "java": 0.084
+    },
+    "js_ts_run_s": {
+      "js-grep-lines": 0.009,
+      "ts-word-freq": 0.007
     }
   }
 }

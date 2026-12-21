@@ -38,6 +38,6 @@ dynamic getPath(dynamic node, List<String> parts) {
 
 void main() {
   final data = jsonDecode(File({{path|q}}).readAsStringSync());
-  final parts = ({{query|q}} as String).split('.').where((p) => p.isNotEmpty).toList();
+  final parts = {{query|q}}.split('.').where((p) => p.isNotEmpty).toList();
   print(const JsonEncoder.withIndent('  ').convert(getPath(data, parts)));
 }

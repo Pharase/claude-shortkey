@@ -1,5 +1,7 @@
 # claude-shortkey
 
+`v0.3.0` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md)
+
 **Spend fewer Claude tokens on code that keeps coming back.**
 
 When Claude writes a script, every line costs output tokens, the most expensive kind.
@@ -25,7 +27,9 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 - **Trace and convert:** any code traces back to its template and the values filled in. Convert it to another language with one call.
 - **Learns by itself:** code that Claude writes or runs again and again becomes a new template automatically (Claude Code).
 - **Smart search:** BM25 ranking with synonyms, stemming and typo tolerance. When nothing fits, you get the language's universal skeleton instead of a wrong guess.
-- **Optional extras:** a cheap or local model can write new templates, and a local embedding model can rerank search results.
+- **Fast:** templates and the search index stay in memory, compiled programs are cached by source hash, and JavaScript/TypeScript run on bun or deno when installed.
+- **Works with local models:** Claude Code learns templates; a local model (e.g. Ollama) can reuse the same folder over MCP. Templates carry `VARS:`/`RETURNS:` comments so small models fill in values safely.
+- **Optional extras:** a cheap or local model can write new templates (validated before saving), and a local embedding model can rerank search results.
 
 ---
 
@@ -86,30 +90,61 @@ plus **json-query**, or **dir-tree** / **file-stats** where the standard library
 | Language | Prefix | Runs with | Extras | Tested here |
 |---|---|---|---|---|
 | Python | `py-` | `python3` | sqlite-query, json-query | ✅ |
-| JavaScript (Node) | `js-` | `node` | | ✅ |
-| TypeScript | `ts-` | `tsx` (or `npx tsx`) | json-query | ✅ |
+| JavaScript | `js-` | `bun`, `deno` or `node` | | ✅ (all four runtimes) |
+| TypeScript | `ts-` | `bun`, `deno`, `tsx` or `npx tsx` | json-query | ✅ (all four runtimes) |
 | Bash | `sh-` | `bash` | backup-dir, find-large | ✅ |
 | Go | `go-` | `go run` | | ✅ |
 | Ruby | `rb-` | `ruby` | json-query | ✅ |
 | PHP | `php-` | `php` (server: `php -S`) | json-query | ✅ |
-| Rust | `rs-` | `rustc` then the binary | dir-tree, file-stats | ✅ |
-| Java | `java-` | `java File.java` (JDK 17+) | dir-tree | ✅ |
+| Rust | `rs-` | `rustc` once, then the cached binary | dir-tree, file-stats | ✅ |
+| Java | `java-` | `javac` once, then `java -cp` (JDK 17+) | dir-tree | ✅ |
 | C# | `cs-` | `dotnet run file.cs` (.NET 10) | json-query | ✅ |
-| C | `c-` | `gcc` then the binary | dir-tree | ✅ |
-| C++ | `cpp-` | `g++ -std=c++17` then the binary | dir-tree | ✅ |
+| C | `c-` | `gcc` once, then the cached binary | dir-tree | ✅ |
+| C++ | `cpp-` | `g++ -std=c++17` once, then the cached binary | dir-tree | ✅ |
 | PowerShell | `ps-` | `pwsh` | json-query | ✅ |
 | R | `r-` | `Rscript` | plot-csv, linear-model, group-summary | ✅ |
 | Lua | `lua-` | `lua` 5.3+ | ini-parse, csv-sort | ✅ |
 | Kotlin | `kt-` | `kotlin file.main.kts` | dir-tree | ✅ |
 | Dart | `dart-` | `dart run` | json-query | ✅ (in GitHub CI) |
-| Flutter | `flutter-` | `flutter run -t file` (not auto-run) | starter, list-detail, form, login, bottom-nav, http-list, todo, settings/theme, grid-gallery, stopwatch | ⚠️ review |
-| OpenEdge ABL | `abl-` | `_progres -b -p file.p` | json-query, csv-to-json, db-report, cli-params | ⚠️ review |
+| Flutter | `flutter-` | `flutter run -t file` (not auto-run) | starter, list-detail, form, login, bottom-nav, http-list, todo, settings/theme, grid-gallery, stopwatch | 🔍 `flutter analyze` in CI |
+| OpenEdge ABL | `abl-` | `_progres -b -p file.p` | json-query, csv-to-json, db-report, cli-params | 🔍 `scripts/abl_lint.py` |
 
 ✅ = every template is run in the test suite: scripts must exit 0 and servers must answer `GET /health`.
-⚠️ = written against the official docs, but not run: Flutter needs a device or emulator, and ABL needs a licensed OpenEdge runtime.
-These templates are marked `"untested": true`, and search results say so. Please report any problems you find.
+🔍 = checked statically but not run: Flutter apps need a device or emulator, and ABL needs a licensed OpenEdge runtime.
+Flutter templates pass `flutter analyze` in CI with no errors or warnings (they import the classic
+`package:flutter/material.dart`; Flutter 3.47+ suggests `package:material_ui/material_ui.dart`, so switch that import if you
+are on a newer Flutter). ABL templates pass a structural lint (statements, blocks, strings, include braces, `USING` order).
+Both are marked `"untested": true`, and search results say so. Please report any problems you find.
+
+**Escaping is tested for every language that has a checker:** each template is filled with hostile values
+(quotes, `$`, `#{`, `~`, braces, backslash, é) and must still pass its language's own syntax checker
+(`tests/test_escaping.py`).
 
 A missing runtime is never an error: the file is still written, and the result says which program to install.
+
+### Check your machine
+
+```text
+$ python3 scripts/check_runtimes.py
+language    templates  status                               found     version
+python             11  ✓ ok                                 python3   3.13
+javascript          4  ✓ ok                                 bun       1.5
+...
+dart               11  ✗ missing                            -
+
+To enable the missing languages:
+  Dart SDK                             brew tap dart-lang/dart && brew install dart
+```
+
+It checks all 19 runtimes and their minimum versions (Python 3.9, Java 17, .NET 10, Lua 5.3, PowerShell 7…) and prints
+the install command for your platform. `--json` for scripts, `--strict` to fail when something is missing.
+
+## Speed
+
+- **Everything stays in memory.** Templates, their parsed metadata, trace patterns, the search index and usage stats are loaded once per server process. Changes are noticed with a few `stat` calls, at most every 2 seconds (`SHORTKEY_RELOAD_SECONDS`); nothing is re-read unless a file changed.
+- **Compiled programs are cached.** Rust, C, C++ and Java builds are stored in `~/.claude-shortkey/bin_cache/`, keyed by SHA-256 of the source, compiler and flags. A warm run skips the compiler entirely; the cache keeps the 200 most recently used builds (`SHORTKEY_BIN_CACHE_MAX`).
+- **Fast JavaScript and TypeScript.** shortkey uses `bun`, then `deno`, then `node` / `tsx`, whichever is installed first. Force one with `SHORTKEY_JS_RUNTIME=node`.
+- **A light hook.** The learning hook starts Python with `-S`, recognizes known templates by one lookup in a precomputed fingerprint table, and does about 2 ms of work per file.
 
 ## Families, trace and conversion
 
@@ -136,17 +171,19 @@ Code that was edited by hand is still recognized as a close match (`edited`, wit
 
 The plugin's `PostToolUse` hook watches files that Claude **writes, edits or runs**:
 
-0. It first **traces** the code. If Claude hand-wrote code that already matches a template, nothing new is learned. Instead, Claude gets a note naming the template and the exact `shortkey_run` call for next time, and `shortkey_stats` counts it as a missed saving.
-1. Otherwise it strips strings and numbers from the code, leaving its shape (a fingerprint).
-2. When the same shape appears **3 times** (`SHORTKEY_LEARN_MIN`), it writes `auto-<name>-<hash>.tpl`.
-3. Values that changed between runs become **variables**. Paths and URLs also become variables. Values that never changed stay as written.
-4. Each later sighting **updates the template**, refreshing its defaults and variables.
+1. **Structural fingerprint.** Comments and whitespace are dropped, strings and numbers become placeholders, import lines are sorted, and locally defined names (variables, parameters, functions) are renamed by order of first use. Two scripts that differ only in values or variable names get the same fingerprint; a script that calls a different function does not.
+2. **Known template?** One lookup in a precomputed table of all templates' fingerprints. If Claude hand-wrote code that already is a template, nothing new is learned. Claude gets a note with the template and the exact `shortkey_run` call, including the values it used, and `shortkey_stats` counts a missed saving.
+3. **Occasions, not keystrokes.** Repeats of the same file within 10 minutes (`SHORTKEY_LEARN_WINDOW`) count once, so one edit-and-run loop is not mistaken for a pattern.
+4. **Learning.** At **3 separate occasions** (`SHORTKEY_LEARN_MIN`), and only if the code passes a syntax check, it writes `auto-<name>-<hash>.tpl`:
+   - values that changed between occasions become variables;
+   - file paths, URLs, command-line flags and port numbers become variables even when they never changed;
+   - the same value used in several places becomes one variable;
+   - everything else stays exactly as written.
+5. **Findable.** Each learned template gets 5–8 tags (from the file name, detected actions like fetch/parse/count, file formats and imported modules) and a description from the first comment or docstring, so a natural search finds it.
+6. **Safe for small models.** It starts with a comment block that lists the variables, their types and defaults, and what the program returns.
+7. Each later occasion **updates the template** with new defaults and variables.
 
-Safety:
-- Files that look like they contain secrets are never stored. That covers API keys, tokens, private keys, and values assigned to names like `password` or `token`.
-- Generated files in `shortkey_out/`, plus `node_modules`, `.git` and virtualenv folders, are ignored.
-- `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again.
-- Set `SHORTKEY_LEARN=0` to turn learning off.
+Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
 
 ## Search
 
@@ -214,7 +251,11 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_MAX_OUTPUT` | `2000` | max characters of program output returned to Claude |
 | `SHORTKEY_TIMEOUT` | `60` | seconds before a run is stopped |
 | `SHORTKEY_MIN_SCORE` | `2.5` | search confidence cutoff |
-| `SHORTKEY_LEARN` / `SHORTKEY_LEARN_MIN` | `1` / `3` | auto-learning on/off; sightings needed |
+| `SHORTKEY_LEARN` / `SHORTKEY_LEARN_MIN` | `1` / `3` | auto-learning on/off; separate occasions needed |
+| `SHORTKEY_LEARN_WINDOW` | `600` | seconds in which repeats of the same file count as one occasion |
+| `SHORTKEY_RELOAD_SECONDS` | `2` | how often the server checks template folders for changes |
+| `SHORTKEY_BIN_CACHE_MAX` | `200` | compiled builds kept in `bin_cache/` |
+| `SHORTKEY_JS_RUNTIME` | auto | force `bun`, `deno`, `node` or `tsx` |
 | `SHORTKEY_PROVIDER` | `anthropic` | `anthropic` or `openai` (any OpenAI-compatible API) for `shortkey_generate` |
 | `SHORTKEY_MODEL` | `claude-haiku-5-5` | model that writes new templates |
 | `SHORTKEY_API_URL` | provider default | e.g. `http://localhost:11434/v1/chat/completions` |
@@ -222,43 +263,71 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_EMBED_MODEL` | none | turns on embedding rerank, e.g. `nomic-embed-text` |
 | `SHORTKEY_EMBED_URL` | `http://localhost:11434/api/embeddings` | Ollama-style embeddings endpoint |
 
-**Free local generation with Ollama:**
+## Local models (Ollama)
+
+**Free local generation:**
 
 ```bash
 ollama pull qwen2.5-coder:7b
 export SHORTKEY_PROVIDER=openai SHORTKEY_MODEL=qwen2.5-coder:7b
 ```
 
+`shortkey_generate` guards small models:
+- temperature 0, and a prompt with a worked example
+- validation of the format, declared and used variables, defaults, 5–8 tags and syntax
+- one retry with the reason; after a second failure nothing is saved
+
+**Hybrid workflow:** Claude Code teaches (its hook learns templates), and a local model in any MCP client (e.g. Continue with Ollama) reuses the same `~/.claude-shortkey/templates/`. Small models only pick a template and fill in values, and the `VARS:` / `RETURNS:` / `BODY:` comments tell them exactly what they may change.
+Setup, a Continue config example and rules for small models: [docs/local-models.md](docs/local-models.md), [rules/shortkey-local.md](rules/shortkey-local.md).
+
 ## Benchmarks
 
 `python3 benchmarks/run.py --update-readme` regenerates this table. Full numbers are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) and `benchmarks/results.json`.
 
 <!-- BENCH:START -->
-**All 166 templates: Claude writes 73.3% fewer output tokens; total token cost is 62.4% lower** (5:1 output:input price). Fixed cost: the tool definitions add ~758 input tokens per session.
+**v0.2.0 → v0.3.0** (same machine, same script: `benchmarks/overhead.py`; medians)
+
+| Measure | Before | After | Change |
+|---|---|---|---|
+| Search (`shortkey_find`) | 0.68 ms | 0.10 ms | 7× faster |
+| Fill and write a template | 5.76 ms | 0.50 ms | 12× faster |
+| Trace code to its template | 6.740 ms | 0.027 ms | 250× faster |
+| Hook work per file (in-process) | 9.41 ms | 1.37 ms | 7× faster |
+| Hook end to end (incl. Python start-up) | 87 ms | 43 ms | 2× faster |
+| Rust warm run (binary cache) | 440 ms | 2 ms | 220× faster |
+| C warm run (binary cache) | 91 ms | 6 ms | 15× faster |
+| C++ warm run (binary cache) | 841 ms | 3 ms | 280× faster |
+| Java warm run (binary cache) | 807 ms | 84 ms | 10× faster |
+| JavaScript warm run (bun when installed) | 38 ms | 9 ms | 4× faster |
+| TypeScript warm run (bun when installed) | 150 ms | 7 ms | 21× faster |
+
+Token savings: 73.3% → 73.4% fewer output tokens, 62.4% → 62.7% lower token cost (tool definitions: ~758 → ~758 input tokens).
+
+**All 166 templates: Claude writes 73.4% fewer output tokens; total token cost is 62.7% lower** (5:1 output:input price). Fixed cost: the tool definitions add ~758 input tokens per session.
 
 | Language | Templates | Hand-written code (tokens) | With shortkey: written / read | Output tokens saved | Cost saved | Search top-1 | Search | Trace | Run cold / warm | Runs OK | Universal skeleton saves |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Python | 10 | 191 | 60 / 125 | **68.5%** | 55.4% | 100% | 1.72 ms | 0.09 ms | 0.04 s / 0.04 s | 9/9 | ~112 tokens |
-| JavaScript | 3 | 166 | 61 / 115 | **63.5%** | 49.7% | 100% | 1.09 ms | 0.05 ms | 0.08 s / 0.07 s | 2/2 | ~83 tokens |
-| TypeScript | 10 | 146 | 61 / 126 | **57.9%** | 40.7% | 90% | 1.22 ms | 0.05 ms | 0.23 s / 0.17 s | 9/9 | ~100 tokens |
-| Bash | 2 | 96 | 58 / 94 | **39.3%** | 19.6% | 100% | 1.17 ms | 0.04 ms | 0.02 s / 0.02 s | 2/2 | ~39 tokens |
-| Go | 1 | 110 | 60 / 74 | **45.5%** | 32.0% | 100% | 0.78 ms | 0.06 ms | 0.76 s / 0.13 s | 1/1 | ~102 tokens |
-| Ruby | 10 | 120 | 60 / 120 | **50.0%** | 30.0% | 90% | 1.16 ms | 0.03 ms | 0.09 s / 0.09 s | 9/9 | ~65 tokens |
-| PHP | 10 | 133 | 60 / 118 | **55.0%** | 37.2% | 90% | 1.21 ms | 0.04 ms | 0.04 s / 0.04 s | 9/9 | ~103 tokens |
-| Rust | 10 | 274 | 58 / 113 | **78.7%** | 70.4% | 80% | 0.86 ms | 0.06 ms | 0.41 s / 0.47 s | 9/9 | ~128 tokens |
-| Java | 10 | 258 | 60 / 114 | **76.9%** | 68.1% | 90% | 1.17 ms | 0.05 ms | 0.84 s / 0.88 s | 9/9 | ~160 tokens |
-| C# | 10 | 169 | 60 / 119 | **64.4%** | 50.3% | 90% | 0.76 ms | 0.03 ms | 0.53 s / 0.43 s | 9/9 | ~93 tokens |
-| C | 10 | 391 | 59 / 114 | **85.0%** | 79.1% | 80% | 0.6 ms | 0.03 ms | 0.09 s / 0.09 s | 9/9 | ~150 tokens |
-| C++ | 10 | 343 | 59 / 114 | **82.7%** | 76.0% | 80% | 0.78 ms | 0.03 ms | 1.08 s / 0.98 s | 9/9 | ~184 tokens |
-| PowerShell | 10 | 145 | 61 / 126 | **57.7%** | 40.3% | 90% | 1.19 ms | 0.06 ms | 0.53 s / 0.52 s | 9/9 | ~98 tokens |
-| R | 10 | 105 | 59 / 118 | **44.1%** | 21.7% | 90% | 0.66 ms | 0.02 ms | 0.2 s / 0.21 s | 10/10 | ~83 tokens |
-| Lua | 10 | 180 | 60 / 102 | **66.8%** | 55.5% | 100% | 0.7 ms | 0.04 ms | 0.01 s / 0.01 s | 10/10 | ~104 tokens |
-| Kotlin | 10 | 158 | 60 / 118 | **62.3%** | 47.4% | 90% | 1.19 ms | 0.07 ms | 5.24 s / 1.46 s | 9/9 | ~87 tokens |
-| Dart | 10 | 184 | 60 / 143 | **67.1%** | 51.5% | 90% | 1.08 ms | 0.04 ms | – | not run | ~110 tokens |
-| Flutter | 10 | 504 | 63 / 163 | **87.6%** | 81.1% | 100% | 1.0 ms | 0.06 ms | – | not run | ~177 tokens |
-| OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 1.12 ms | 0.06 ms | – | not run | ~43 tokens |
+| Python | 10 | 191 | 60 / 125 | **68.5%** | 55.4% | 100% | 0.09 ms | 0.02 ms | 0.03 s / 0.03 s | 9/9 | ~190 tokens |
+| JavaScript | 3 | 166 | 61 / 115 | **63.5%** | 49.7% | 100% | 0.09 ms | 0.03 ms | 0.01 s / 0.01 s | 2/2 | ~158 tokens |
+| TypeScript | 10 | 146 | 61 / 126 | **57.9%** | 40.7% | 90% | 0.09 ms | 0.02 ms | 0.01 s / 0.01 s | 9/9 | ~175 tokens |
+| Bash | 2 | 122 | 58 / 94 | **52.5%** | 37.0% | 100% | 0.07 ms | 0.04 ms | 0.01 s / 0.01 s | 2/2 | ~112 tokens |
+| Go | 1 | 110 | 60 / 74 | **45.5%** | 32.0% | 100% | 0.04 ms | 0.02 ms | 0.5 s / 0.11 s | 1/1 | ~182 tokens |
+| Ruby | 10 | 120 | 60 / 120 | **50.0%** | 30.0% | 90% | 0.08 ms | 0.02 ms | 0.06 s / 0.06 s | 9/9 | ~140 tokens |
+| PHP | 10 | 133 | 60 / 118 | **55.0%** | 37.2% | 90% | 0.07 ms | 0.04 ms | 0.02 s / 0.02 s | 9/9 | ~181 tokens |
+| Rust | 10 | 274 | 58 / 113 | **78.7%** | 70.4% | 80% | 0.14 ms | 0.04 ms | 0.4 s / 0.0 s | 9/9 | ~208 tokens |
+| Java | 10 | 258 | 60 / 114 | **76.9%** | 68.1% | 90% | 0.08 ms | 0.06 ms | 0.89 s / 0.1 s | 9/9 | ~242 tokens |
+| C# | 10 | 169 | 60 / 119 | **64.4%** | 50.3% | 90% | 0.13 ms | 0.04 ms | 0.48 s / 0.44 s | 9/9 | ~170 tokens |
+| C | 10 | 391 | 59 / 114 | **85.0%** | 79.1% | 80% | 0.12 ms | 0.04 ms | 0.07 s / 0.0 s | 9/9 | ~234 tokens |
+| C++ | 10 | 343 | 59 / 114 | **82.7%** | 76.0% | 80% | 0.07 ms | 0.04 ms | 0.86 s / 0.0 s | 9/9 | ~267 tokens |
+| PowerShell | 10 | 145 | 61 / 126 | **57.7%** | 40.3% | 90% | 0.09 ms | 0.02 ms | 0.5 s / 0.45 s | 9/9 | ~173 tokens |
+| R | 10 | 105 | 59 / 118 | **44.1%** | 21.7% | 90% | 0.11 ms | 0.02 ms | 0.17 s / 0.17 s | 10/10 | ~158 tokens |
+| Lua | 10 | 191 | 60 / 102 | **68.8%** | 58.1% | 100% | 0.1 ms | 0.06 ms | 0.0 s / 0.0 s | 10/10 | ~178 tokens |
+| Kotlin | 10 | 158 | 60 / 118 | **62.3%** | 47.4% | 90% | 0.11 ms | 0.06 ms | 4.54 s / 1.23 s | 9/9 | ~162 tokens |
+| Dart | 10 | 184 | 60 / 122 | **67.1%** | 53.8% | 90% | 0.15 ms | 0.06 ms | – | not run | ~188 tokens |
+| Flutter | 10 | 504 | 63 / 163 | **87.6%** | 81.1% | 100% | 0.06 ms | 0.04 ms | – | not run | ~256 tokens |
+| OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 0.07 ms | 0.03 ms | – | not run | ~124 tokens |
 
-Measured 2026-12-21 on Linux x86_64, 2 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Run times include compiling: Rust, C, C++ and Java compile on every run; C# and Kotlin cache their builds, so warm runs are faster. Dart was verified in GitHub CI; Flutter and ABL were not run.
+Measured 2026-12-21 on Linux x86_64, 2 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and C# and Kotlin cache their own builds. JavaScript and TypeScript use bun when installed. Dart was verified in GitHub CI; Flutter and ABL were not run.
 <!-- BENCH:END -->
 
 How to read it:
@@ -286,11 +355,23 @@ Rename templates default to dry runs, and servers and apps are never started aut
 Add templates in `templates/` (the file name must equal the `id`). See [SOURCES.md](SOURCES.md) for which outside code may be adapted, and how to credit it. Then run:
 
 ```bash
-python3 -m unittest discover -s tests -v                          # everything (core, search, trace, learning, languages)
+python3 -m unittest discover -s tests -v                          # everything
 SHORTKEY_LANGS=rust,java python3 -m unittest tests.test_languages  # only some languages
+python3 scripts/check_runtimes.py                                 # what can run here
+python3 benchmarks/run.py --update-readme                         # refresh the benchmark tables
 ```
 
-The language tests run each template whose runtime is installed and skip the rest.
+| Test file | Checks |
+|---|---|
+| `test_shortkey.py` | the MCP protocol and every tool, end to end |
+| `test_search_recall.py` | search recall on noisy queries; unrelated queries return nothing |
+| `test_trace.py` | every template traces back to itself with its exact values; conversion; universal skeletons |
+| `test_learn.py` | structural fingerprints, occasions, variables, tags, secret and syntax filters |
+| `test_escaping.py` | every template with hostile values passes its language's syntax checker |
+| `test_abl_lint.py` | ABL templates pass the structural lint, and the lint catches real mistakes |
+| `test_languages.py` | every template whose runtime is installed actually runs (servers answer `/health`) |
+
+The language and escaping tests skip languages whose tools are not installed.
 
 ## License
 

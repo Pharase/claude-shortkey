@@ -45,6 +45,9 @@ const writeText = (p: string, text: string): void => fs.writeFileSync(p, text);
 {{helpers}}
 
 async function main(args: string[]): Promise<void> {
+  // BODY: write only the core logic here. In scope: args (string[]), readText(p), writeText(p, text), fs, path; await is allowed.
+  // VARS: body (required), imports and helpers (optional). Everything else stays as is.
+  // RETURNS: print results to stdout; errors are caught and exit with code 1.
   {{body|indent2}}
 }
 

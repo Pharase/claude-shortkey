@@ -48,7 +48,7 @@ class App extends StatelessWidget {
       title: {{title|q}},
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Color(int.parse('FF' + {{seed_color|q}}, radix: 16))),
+        colorScheme: ColorScheme.fromSeed(seedColor: Color(int.parse('FF' {{seed_color|q}}, radix: 16))),
         useMaterial3: true,
       ),
       home: const FormPage(),

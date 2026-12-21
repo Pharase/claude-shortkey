@@ -45,6 +45,9 @@ read_text() { cat -- "$1"; }
 {{helpers}}
 
 main() {
+  # BODY: write only the core logic here. In scope: "$@" / $1.. (arguments), die MESSAGE, read_text FILE; strict mode is on.
+  # VARS: body (required), imports and helpers (optional). Everything else stays as is.
+  # RETURNS: print results to stdout; errors are caught and exit with code 1.
   {{body|indent2}}
 }
 

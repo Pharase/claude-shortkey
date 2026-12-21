@@ -3,3 +3,4 @@ __pycache__/
 shortkey_out/
 *.db
 .DS_Store
+build/

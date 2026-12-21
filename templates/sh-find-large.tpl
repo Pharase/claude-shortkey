@@ -18,7 +18,6 @@ MIN={{min_size|sh}}
 LIMIT={{limit}}
 
 echo "files >= $MIN under $DIR:"
-find "$DIR" -type f -size +"$MIN" -print0 2>/dev/null \
-  | xargs -0 -r du -h 2>/dev/null \
+find "$DIR" -type f -size +"$MIN" -exec du -h {} + 2>/dev/null \
   | sort -rh | head -n "$LIMIT"
 echo "total in $DIR: $(du -sh "$DIR" 2>/dev/null | cut -f1)"

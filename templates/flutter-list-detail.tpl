@@ -53,7 +53,7 @@ class App extends StatelessWidget {
       title: {{title|q}},
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Color(int.parse('FF' + {{seed_color|q}}, radix: 16))),
+        colorScheme: ColorScheme.fromSeed(seedColor: Color(int.parse('FF' {{seed_color|q}}, radix: 16))),
         useMaterial3: true,
       ),
       home: const ListPage(),
@@ -72,7 +72,7 @@ class ListPage extends StatelessWidget {
       appBar: AppBar(title: Text({{title|q}})),
       body: ListView.separated(
         itemCount: items.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (context, index) => const Divider(height: 1),
         itemBuilder: (context, i) => ListTile(
           leading: CircleAvatar(child: Text(items[i][0])),
           title: Text(items[i]),

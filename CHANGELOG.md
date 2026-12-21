@@ -1,0 +1,66 @@
+# Changelog
+
+## 0.3.0
+
+Measured numbers are in the README (Benchmarks) and `benchmarks/results.json`; the baseline is
+`benchmarks/baseline-0.2.0.json`, measured with the same script on the same machine.
+
+### Speed
+- **Binary cache** for Rust, C, C++ and Java: the build is keyed by SHA-256 of the source, compiler and
+  flags, stored in `~/.claude-shortkey/bin_cache/` (LRU, `SHORTKEY_BIN_CACHE_MAX`, default 200). Warm runs skip
+  the compiler. Java now compiles with `javac` once and runs `java -cp` (main class detected).
+- **Fast JS/TS runtimes**: `bun`, then `deno`, then `node` / `tsx` / `npx tsx`. Force one with
+  `SHORTKEY_JS_RUNTIME`. All JavaScript and TypeScript templates pass under bun, deno, node and tsx.
+- **No disk reads per tool call**: templates, parsed metadata, trace patterns, the search index and usage
+  stats stay in memory. Changes are detected with a few `stat` calls at most every `SHORTKEY_RELOAD_SECONDS`
+  (default 2). Usage counts update the index in place instead of rebuilding it.
+
+### Learning
+- **Structural fingerprint**: comments and whitespace removed, strings and numbers as placeholders, import
+  lines sorted (and `import a, b` split), locally defined names renamed by order of first use. Scripts that
+  differ only in values or variable names are one pattern; a different API call stays a different pattern.
+- **O(1) template match**: a precomputed fingerprint table of all templates (rebuilt only when a template
+  folder changes) replaces loading the server in the hook. Hand-written template code gets a nudge with the
+  recovered values.
+- **Occasions, not sightings**: repeats of the same file within `SHORTKEY_LEARN_WINDOW` (600 s) count once, so
+  an edit-and-run loop is not learned as a pattern.
+- **Smarter variables**: file paths, URLs, CLI flags and ports become variables even when constant; values
+  that changed become variables; the same value in several places is one variable; each variable gets a
+  description.
+- **Search text**: 5–8 tags from the file name, detected actions (fetch, parse, count…), file formats and
+  imported modules, plus a description from the first comment or docstring.
+- **Filters**: syntax check before saving (Python compiled, `bash -n`, balanced brackets elsewhere); more
+  secret patterns (JWT, `user:password@` URLs, Bearer tokens, Stripe/GitHub/GitLab/Slack/Google keys,
+  `password = "..."`-style assignments); `dist/`, `venv/`, `__pycache__/` ignored.
+- Hook runs with `python3 -S` (faster start-up).
+
+### Templates
+- Portability: `lua-dir-tree`, `lua-batch-rename` no longer use GNU-only `find -printf`; `sh-find-large` no
+  longer uses GNU-only `xargs -r`.
+- Universal skeletons have `BODY:` / `VARS:` / `RETURNS:` comments listing exactly what is in scope.
+- Learned templates start with a `VARS:` / `RETURNS:` comment block.
+- Dart templates are verified (GitHub CI runs them and `dart analyze`); Flutter templates pass `flutter analyze`
+  with no errors or warnings. They keep `package:flutter/material.dart` for compatibility; Flutter 3.47+ reports it
+  as deprecated (info) in favor of `package:material_ui`.
+
+### Validation
+- `scripts/check_runtimes.py`: checks all 19 runtimes and their versions, prints install commands.
+- `tests/test_escaping.py`: every template filled with hostile values (quotes, `$`, `#{`, `~`, braces,
+  backslash, é) passes its language's own syntax checker (116 templates in 13 languages locally).
+- `scripts/abl_lint.py` + `tests/test_abl_lint.py`: structural lint for ABL (statements, blocks, strings,
+  include braces, `USING` order).
+- CI: `dart analyze` and `flutter analyze` on all Dart and Flutter templates (default and hostile values).
+- `scripts/render_templates.py`: render a language's templates for external checkers.
+
+### Local models
+- `shortkey_generate`: temperature 0, stricter prompt with a worked example, validation (format, declared and
+  used vars, defaults, 5–8 tags, syntax) and one retry with the reason; nothing is saved after a second failure.
+- `docs/local-models.md`: hybrid workflow (Claude Code teaches, an Ollama model reuses the same templates over
+  MCP); `rules/shortkey-local.md`: rules for small models.
+
+## 0.2.0
+15 more languages (166 templates), BM25 search, auto-learning, families, trace and cross-language
+conversion, universal skeletons, per-language benchmark.
+
+## 0.1.0
+First release: MCP server, 16 templates, skill, `/sk` command.
