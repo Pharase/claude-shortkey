@@ -12,7 +12,6 @@
     "move",
     "filenames"
   ],
-  "untested": true,
   "vars": {
     "folder": {
       "default": "."

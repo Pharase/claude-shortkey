@@ -12,7 +12,6 @@
     "words",
     "top"
   ],
-  "untested": true,
   "vars": {
     "path": {
       "default": "input.txt"

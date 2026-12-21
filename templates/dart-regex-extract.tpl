@@ -14,7 +14,6 @@
     "parse",
     "log"
   ],
-  "untested": true,
   "vars": {
     "path": {
       "default": "input.txt"

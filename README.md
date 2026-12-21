@@ -101,13 +101,13 @@ plus **json-query**, or **dir-tree** / **file-stats** where the standard library
 | R | `r-` | `Rscript` | plot-csv, linear-model, group-summary | ✅ |
 | Lua | `lua-` | `lua` 5.3+ | ini-parse, csv-sort | ✅ |
 | Kotlin | `kt-` | `kotlin file.main.kts` | dir-tree | ✅ |
-| Dart | `dart-` | `dart run` | json-query | ⚠️ review (runs in CI) |
+| Dart | `dart-` | `dart run` | json-query | ✅ (in GitHub CI) |
 | Flutter | `flutter-` | `flutter run -t file` (not auto-run) | starter, list-detail, form, login, bottom-nav, http-list, todo, settings/theme, grid-gallery, stopwatch | ⚠️ review |
 | OpenEdge ABL | `abl-` | `_progres -b -p file.p` | json-query, csv-to-json, db-report, cli-params | ⚠️ review |
 
 ✅ = every template is run in the test suite: scripts must exit 0 and servers must answer `GET /health`.
-⚠️ = written against the official docs, but not run in the build environment (the Dart SDK download was blocked there, and ABL needs a licensed OpenEdge runtime).
-These templates are marked `"untested": true`, and search results say so. The GitHub CI installs Dart and runs the Dart templates. Please report any problems you find.
+⚠️ = written against the official docs, but not run: Flutter needs a device or emulator, and ABL needs a licensed OpenEdge runtime.
+These templates are marked `"untested": true`, and search results say so. Please report any problems you find.
 
 A missing runtime is never an error: the file is still written, and the result says which program to install.
 
@@ -258,7 +258,7 @@ export SHORTKEY_PROVIDER=openai SHORTKEY_MODEL=qwen2.5-coder:7b
 | Flutter | 10 | 504 | 63 / 163 | **87.6%** | 81.1% | 100% | 1.0 ms | 0.06 ms | – | not run | ~177 tokens |
 | OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 1.12 ms | 0.06 ms | – | not run | ~43 tokens |
 
-Measured 2026-12-21 on Linux x86_64, 2 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Run times include compiling: Rust, C, C++ and Java compile on every run; C# and Kotlin cache their builds, so warm runs are faster. Dart, Flutter and ABL were not run (no runtime in the build environment).
+Measured 2026-12-21 on Linux x86_64, 2 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Run times include compiling: Rust, C, C++ and Java compile on every run; C# and Kotlin cache their builds, so warm runs are faster. Dart was verified in GitHub CI; Flutter and ABL were not run.
 <!-- BENCH:END -->
 
 How to read it:

@@ -13,7 +13,6 @@
     "columns",
     "analyze"
   ],
-  "untested": true,
   "vars": {
     "path": {
       "default": "data.csv"

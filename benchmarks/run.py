@@ -160,8 +160,8 @@ def markdown(data):
               "Hand-written = the template's full code. With shortkey = a find call plus a run call that changes "
               "2 values (written), and the find reply plus the run header (read). Program output is the same "
               "either way. Run times include compiling: Rust, C, C++ and Java compile on every run; C# and Kotlin "
-              "cache their builds, so warm runs are faster. Dart, Flutter and ABL were not run (no runtime in the "
-              "build environment)."]
+              "cache their builds, so warm runs are faster. Dart was verified in GitHub CI; Flutter and ABL "
+              "were not run."]
     return "\n".join(lines)
 
 

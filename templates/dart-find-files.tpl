@@ -14,7 +14,6 @@
     "folder",
     "list"
   ],
-  "untested": true,
   "vars": {
     "root": {
       "default": "."

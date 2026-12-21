@@ -14,7 +14,6 @@
   ],
   "family": "universal",
   "universal": true,
-  "untested": true,
   "vars": {
     "summary": {
       "default": "Universal program",

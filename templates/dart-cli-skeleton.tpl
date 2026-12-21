@@ -16,7 +16,6 @@
   "run_args": [
     "--help"
   ],
-  "untested": true,
   "vars": {
     "name": {
       "default": "mytool"

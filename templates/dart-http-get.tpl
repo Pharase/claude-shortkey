@@ -14,7 +14,6 @@
     "web",
     "dart"
   ],
-  "untested": true,
   "vars": {
     "url": {
       "default": "https://httpbin.org/get"

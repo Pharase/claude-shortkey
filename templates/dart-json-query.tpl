@@ -13,7 +13,6 @@
     "jq",
     "value"
   ],
-  "untested": true,
   "vars": {
     "path": {
       "default": "data.json"

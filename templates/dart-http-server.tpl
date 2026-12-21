@@ -14,7 +14,6 @@
     "serve"
   ],
   "autorun": false,
-  "untested": true,
   "vars": {
     "port": {
       "default": 8080,

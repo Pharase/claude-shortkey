@@ -15,7 +15,6 @@
     "match",
     "regex"
   ],
-  "untested": true,
   "vars": {
     "path": {
       "default": "input.txt"

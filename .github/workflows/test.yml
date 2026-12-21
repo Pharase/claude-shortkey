@@ -2,10 +2,16 @@ name: test
 on: [push, pull_request]
 jobs:
   core:
-    runs-on: ubuntu-latest
+    name: core (py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.9", "3.12"]
+        include:
+          - python: "3.9"        # oldest supported; not available on newer Ubuntu images
+            os: ubuntu-22.04
+          - python: "3.13"
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
