@@ -1,6 +1,6 @@
 # SKC (Shortkey Code)
 
-`v0.3.1` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md)
+`v0.3.1` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
@@ -23,7 +23,7 @@ Savings range from 39% for short Bash scripts to 88% for Flutter screens: the lo
 See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see your own totals.
 
 - **No setup:** Python 3.9+ standard library only. No `pip install`.
-- **166 built-in templates in 19 languages:** Python, JavaScript, TypeScript, Bash, Go, Ruby, PHP, Rust, Java, C#, C, C++, PowerShell, R, Lua, Kotlin, Dart, Flutter and OpenEdge ABL. Each language also has a **universal skeleton** for tasks without a template.
+- **178 built-in templates in 20 languages:** Python, JavaScript, TypeScript, Bash, Go, Ruby, PHP, Rust, Java, C#, C, C++, PowerShell, R, Lua, Kotlin, Dart, Flutter, OpenEdge ABL and Google Apps Script. Each language also has a **universal skeleton** for tasks without a template.
 - **Trace and convert:** any code traces back to its template and the values filled in. Convert it to another language with one call.
 - **Learns by itself:** code that Claude writes or runs again and again becomes a new template automatically (Claude Code).
 - **Smart search:** BM25 ranking with synonyms, stemming and typo tolerance. When nothing fits, you get the language's universal skeleton instead of a wrong guess.
@@ -139,13 +139,17 @@ plus **json-query**, or **dir-tree** / **file-stats** where the standard library
 | Dart | `dart-` | `dart run` | json-query | ✅ (in GitHub CI) |
 | Flutter | `flutter-` | `flutter run -t file` (not auto-run) | starter, list-detail, form, login, bottom-nav, http-list, todo, settings/theme, grid-gallery, stopwatch | 🔍 `flutter analyze` in CI |
 | OpenEdge ABL | `abl-` | `_progres -b -p file.p` | json-query, csv-to-json, db-report, cli-params | 🔍 `scripts/abl_lint.py` |
+| Google Apps Script | `gas-` | `clasp push`, then run in the Apps Script editor (not auto-run) | sheet-summary, sheet-append, gmail-search, mail-merge, calendar-events, doc-from-template, time-trigger, custom-menu | 🧪 run against in-memory fakes |
 
 ✅ = every template is run in the test suite: scripts must exit 0 and servers must answer `GET /health`.
 🔍 = checked statically but not run: Flutter apps need a device or emulator, and ABL needs a licensed OpenEdge runtime.
+🧪 = Apps Script runs only on Google's servers. Each `gas-` template runs under Node against small stand-ins for
+SpreadsheetApp, DriveApp, GmailApp and the other services (`tests/test_apps_script.py`); setup with clasp is in
+[docs/apps-script.md](docs/apps-script.md).
 Flutter templates pass `flutter analyze` in CI with no errors or warnings (they import the classic
 `package:flutter/material.dart`; Flutter 3.47+ suggests `package:material_ui/material_ui.dart`, so switch that import if you
 are on a newer Flutter). ABL templates pass a structural lint (statements, blocks, strings, include braces, `USING` order).
-Both are marked `"untested": true`, and search results say so. Please report any problems you find.
+These and the Apps Script templates are marked `"untested": true`, and search results say so. Please report any problems you find.
 
 **Escaping is tested for every language that has a checker:** each template is filled with hostile values
 (quotes, `$`, `#{`, `~`, braces, backslash, é) and must still pass its language's own syntax checker
@@ -167,7 +171,7 @@ To enable the missing languages:
   Dart SDK                             brew tap dart-lang/dart && brew install dart
 ```
 
-It checks all 19 runtimes and their minimum versions (Python 3.9, Java 17, .NET 10, Lua 5.3, PowerShell 7…) and prints
+It checks all 20 runtimes and their minimum versions (Python 3.9, Java 17, .NET 10, Lua 5.3, PowerShell 7…) and prints
 the install command for your platform. `--json` for scripts, `--strict` to fail when something is missing.
 
 ## Speed
@@ -264,6 +268,7 @@ Optional header keys:
 - `"autorun": false` for servers and apps
 - `"run": [["cmd", "{file}"]]` for a custom run command, which may be several steps and may use `{{var}}`; `{bin}` is the compiled binary
 - `"run_args": ["--help"]`
+- `"entry": "main"`: the function to run, for languages that are not run as a script (Apps Script)
 - `"untested": true`
 
 A var without `"default"` is required. Give templates **5-8 tags** (verbs, nouns, formats) so search can find them; `shortkey_save` reminds you if there are fewer.
@@ -400,6 +405,7 @@ python3 benchmarks/run.py --update-readme                         # refresh the 
 | `test_learn.py` | structural fingerprints, occasions, variables, tags, secret and syntax filters |
 | `test_escaping.py` | every template with hostile values passes its language's syntax checker |
 | `test_abl_lint.py` | ABL templates pass the structural lint, and the lint catches real mistakes |
+| `test_apps_script.py` | every Apps Script template runs under Node against in-memory fakes of Google's services |
 | `test_languages.py` | every template whose runtime is installed actually runs (servers answer `/health`) |
 
 The language and escaping tests skip languages whose tools are not installed.

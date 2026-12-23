@@ -29,6 +29,9 @@ def checker(lang, path, work):
     w = shutil.which
     table = {
         "javascript": w("node") and ["node", "--check", path],
+        # Apps Script files are classic scripts (no modules): parse them the same way.
+        "appsscript": w("node") and ["node", "-e", "new (require('vm').Script)(require('fs').readFileSync("
+                                     "process.argv[1], 'utf8'), {filename: process.argv[1]})", path],
         "typescript": w("bun") and ["bun", "build", path, "--no-bundle", "--outdir", str(work / "bun_out")],
         "bash": w("bash") and ["bash", "-n", path],
         "php": w("php") and ["php", "-l", path],

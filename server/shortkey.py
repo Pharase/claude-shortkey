@@ -62,6 +62,7 @@ RUNNERS = {
     "abl": [["_progres", "-b", "-p", "{file}"]],
     "dart": [["dart", "run", "{file}"]],
     "flutter": [["flutter", "run", "-t", "{file}"]],
+    "appsscript": [["clasp", "push"]],   # runs in Google's cloud: write into a clasp project, then push
 }
 # Compiled languages: build into {out}, cached in ~/.claude-shortkey/bin_cache/<sha256 of source>.
 # A warm run skips the build entirely.
@@ -80,8 +81,12 @@ BIN_CACHE_MAX = int(os.environ.get("SHORTKEY_BIN_CACHE_MAX", "200"))
 EXT = {"python": "py", "javascript": "mjs", "typescript": "mts", "bash": "sh", "go": "go",
        "ruby": "rb", "php": "php", "rust": "rs", "java": "java", "csharp": "cs", "c": "c",
        "cpp": "cpp", "powershell": "ps1", "r": "R", "lua": "lua", "kotlin": "main.kts",
-       "abl": "p", "dart": "dart", "flutter": "dart"}
-NO_AUTORUN_LANGS = {"flutter"}  # apps that need a device/emulator
+       "abl": "p", "dart": "dart", "flutter": "dart", "appsscript": "gs"}
+NO_AUTORUN_LANGS = {"flutter", "appsscript"}  # apps that need a device/emulator, or Google's servers
+# What to do with a written file that shortkey cannot run itself. {entry} = the template's "entry" function.
+NEXT_STEP = {"appsscript": "Apps Script runs on Google's servers: write it into a clasp project (e.g. out=\"src/Code.gs\" "
+                           "with cwd at the project), `clasp push`, then run {entry}() in the Apps Script editor. "
+                           "See docs/apps-script.md."}
 
 PH = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|\s*([a-z0-9]+)\s*)?\}\}")
 
@@ -225,7 +230,7 @@ def quote_for(lang, v):
         return j.replace("$", "\\$")
     if lang == "ruby":                             # "#{x}", "#@x", "#$x" interpolate
         return j.replace("#", "\\#")
-    return j                                       # Python, JS/TS, Go, Java, C#, C, C++, R
+    return j                                       # Python, JS/TS, Apps Script, Go, Java, C#, C, C++, R
 
 
 def apply_filter(v, f, lang=""):
@@ -524,6 +529,8 @@ def t_run(args):
         should_run = tpl.get("autorun", tpl["lang"] not in NO_AUTORUN_LANGS)
     extra = [str(a) for a in tpl.get("run_args", [])] + [str(a) for a in args.get("args", [])]
     if not should_run:
+        if tpl["lang"] in NEXT_STEP:
+            msg.append(NEXT_STEP[tpl["lang"]].format(entry=tpl.get("entry", "main")))
         try:
             p = plan(tpl, path, code)
         except LookupError as e:
@@ -734,7 +741,7 @@ TOOLS = [
      "description": "Find a ready code template for a small task. Send a few words + language; get ids and var names. Use before writing common scripts.",
      "inputSchema": {"type": "object", "properties": {
          "task": {"type": "string", "description": "2-6 words, e.g. 'csv summary'"},
-         "lang": {"type": "string", "description": "python, js, ts, bash, go, rust, java, c#, c, cpp, ruby, php, powershell, r, lua, kotlin, dart, flutter, abl"},
+         "lang": {"type": "string", "description": "python, js, ts, bash, go, rust, java, c#, c, cpp, ruby, php, powershell, r, lua, kotlin, dart, flutter, abl, apps-script (gs)"},
          "limit": {"type": "integer", "default": 3}}, "required": ["task"]},
      "fn": t_find},
     {"name": "shortkey_run",
@@ -924,7 +931,7 @@ def universal_hint(lang, templates, reason, port_from=None):
     if not u:
         return f"{reason}. No universal template for {lang} either; write the code yourself."
     msg = (f"{reason}. Use the universal {lang} skeleton instead: {u['id']} | vars: {var_sig(u)}\n"
-           f"Send only `body` (the core logic; `args` holds the command-line arguments); "
+           f"Send only `body` (the core logic; {u.get('body_scope', '`args` holds the command-line arguments')}); "
            f"`imports` and `helpers` are optional. Boilerplate is already there.")
     if port_from:
         msg += f"\nLogic to port: shortkey_show {port_from}"

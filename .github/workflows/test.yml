@@ -36,7 +36,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua5.4 r-base-core php-cli
       - run: npm install -g tsx
       - run: python scripts/check_runtimes.py
-      - run: python -m unittest tests.test_languages tests.test_escaping -v
+      - run: python -m unittest tests.test_languages tests.test_escaping tests.test_apps_script -v
       - name: JavaScript and TypeScript on node / tsx too
         run: |
           SHORTKEY_JS_RUNTIME=node SHORTKEY_LANGS=javascript python -m unittest tests.test_languages

@@ -43,6 +43,10 @@ LANG_ALIASES = {
     "abl": "abl", "progress": "abl", "openedge": "abl", "4gl": "abl",
     "dart": "dart",
     "flutter": "flutter",
+    "appsscript": "appsscript", "apps-script": "appsscript", "apps_script": "appsscript", "gas": "appsscript",
+    "gs": "appsscript", "googlescript": "appsscript", "google-script": "appsscript",
+    "google-apps-script": "appsscript", "googleappsscript": "appsscript", "clasp": "appsscript",
+    "apps script": "appsscript", "google apps script": "appsscript", "google script": "appsscript",
 }
 # Languages close enough to offer as a fallback (scored lower).
 RELATED = {
@@ -50,6 +54,7 @@ RELATED = {
     "c": {"cpp"}, "cpp": {"c"},
     "java": {"kotlin"}, "kotlin": {"java"},
     "dart": {"flutter"}, "flutter": {"dart"},
+    "appsscript": {"javascript"},
 }
 
 SYNONYM_GROUPS = [

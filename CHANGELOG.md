@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Google Apps Script (`gas-`), language 20.** 12 templates plus a universal skeleton: `http-get`
+  (UrlFetchApp), `http-server` (web app `doGet`/`doPost`), `csv-summary` (CSV in Drive), `find-files` (Drive),
+  `sheet-summary`, `sheet-append`, `gmail-search`, `mail-merge` (dry run by default), `calendar-events`,
+  `doc-from-template`, `time-trigger` and `custom-menu`. Aliases: `gs`, `gas`, `apps-script`, `google apps script`,
+  `googlescript`, `clasp`.
+- Apps Script files are written, not run: the result tells you to `clasp push` and which function to run.
+  Setup and the VS Code loop are in `docs/apps-script.md`; a starter clasp folder is in `examples/apps-script/`.
+- Template header key `entry`: the function to run, for languages that are not run as a script.
+- `tests/test_apps_script.py` runs every `gas-` template under Node against in-memory fakes of Google's services;
+  `tests/test_escaping.py` parses Apps Script with Node as a classic script.
+- `scripts/check_runtimes.py` checks for clasp. `.gitignore` covers `.clasp.json` and `.clasprc.json`.
+- Not yet in the benchmark tables (`python3 benchmarks/run.py --update-readme` adds them).
+
 ## 0.3.1
 
 - **New name: SKC (Shortkey Code).** The plugin and marketplace are now `skc`

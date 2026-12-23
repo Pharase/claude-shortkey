@@ -26,8 +26,9 @@ sys.path.insert(0, str(ROOT / "server"))
 import shortkey  # noqa: E402
 
 ONLY = {shortkey.norm_lang(x) for x in os.environ.get("SHORTKEY_LANGS", "").split(",") if x}
-# Languages that need a licensed or very large runtime: checked by hand, not in CI.
-MANUAL = {"abl", "flutter"}
+# Languages that need a licensed or very large runtime, or Google's servers: checked elsewhere, not run here.
+# (Apps Script templates run against in-memory fakes in tests/test_apps_script.py.)
+MANUAL = {"abl", "flutter", "appsscript"}
 
 
 class JsonHandler(BaseHTTPRequestHandler):

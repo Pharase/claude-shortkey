@@ -44,6 +44,8 @@ When you adapt code, record it in the template header:
   [OpenEdge HTTP client](https://docs.progress.com/bundle/openedge-abl-develop-http-clients/page/Develop-an-HTTP-client-application-in-ABL.html),
   [JSON object model](https://docs.progress.com/bundle/openedge-abl-use-json/page/Parse-JSON-strings-into-objects-and-arrays.html)
 - Dart / Flutter: [dart.dev](https://dart.dev/libraries), [api.flutter.dev](https://api.flutter.dev)
+- Google Apps Script: [Apps Script reference](https://developers.google.com/apps-script/reference),
+  [clasp](https://github.com/google/clasp)
 
 ## Suggesting a source
 

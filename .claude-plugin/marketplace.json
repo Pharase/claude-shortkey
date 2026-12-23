@@ -1,6 +1,6 @@
 {
   "name": "skc",
-  "description": "SKC (Shortkey Code): a template-based code runner that cuts Claude's output tokens for common scripts in 19 languages.",
+  "description": "SKC (Shortkey Code): a template-based code runner that cuts Claude's output tokens for common scripts in 20 languages.",
   "owner": {
     "name": "Pharase"
   },
