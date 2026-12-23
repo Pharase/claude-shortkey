@@ -17,6 +17,8 @@
 }
 ---
 // Run main() with DRY_RUN true first and check the log. Then set it to false to send.
+// Don't sort, insert or delete rows while it runs: a row whose email changed under it is skipped, not sent.
+// Each send is logged and marked at once; if a run stops between the two, the log shows who already got it.
 const SPREADSHEET_ID = {{spreadsheet_id|q}};
 const SHEET = {{sheet|q}};
 const EMAIL_COLUMN = {{email_column|q}};
@@ -26,6 +28,16 @@ const SENT_COLUMN = {{sent_column|q}};
 const DRY_RUN = {{dry_run|json}};
 
 function main() {
+  const lock = LockService.getScriptLock();   // one merge at a time, so no row is sent twice
+  if (!lock.tryLock(30000)) throw new Error("another mail merge is running");
+  try {
+    return merge_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function merge_() {
   const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss && ss.getSheetByName(SHEET);
   if (!sh) throw new Error("no sheet named " + SHEET);
@@ -56,8 +68,14 @@ function main() {
         console.warn("daily email quota reached; stopped at row " + (r + 1));
         break;
       }
+      if (String(sh.getRange(r + 1, emailCol + 1).getValue()).trim() !== to) {
+        console.warn("row " + (r + 1) + " changed during the run; skipped " + to);
+        continue;
+      }
       MailApp.sendEmail(to, subject, body);
+      console.log("sent to " + to + " (row " + (r + 1) + ")");
       sh.getRange(r + 1, sentCol + 1).setValue(new Date());
+      SpreadsheetApp.flush();
     }
     count++;
   }

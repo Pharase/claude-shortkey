@@ -55,13 +55,24 @@ function readRows_(sheet) {
   return values.map((row) => Object.fromEntries(header.map((h, i) => [h, row[i]])));
 }
 
-/** Append objects as rows, adding header columns as needed. */
+/** Append objects as rows, adding header columns as needed. Text starting with = is stored as text. */
 function writeRows_(sheet, rows) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    appendRows_(sheet, rows);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function appendRows_(sheet, rows) {
   const header = sheet.getLastRow() ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String) : [];
   rows.forEach((r) => Object.keys(r).forEach((k) => { if (!header.includes(k)) header.push(k); }));
   if (!header.length) return;
   sheet.getRange(1, 1, 1, header.length).setValues([header]);
-  const data = rows.map((r) => header.map((k) => (k in r ? r[k] : "")));
+  const cell = (v) => (typeof v === "string" && v.startsWith("=") ? "'" + v : v);
+  const data = rows.map((r) => header.map((k) => (k in r ? cell(r[k]) : "")));
   if (data.length) sheet.getRange(sheet.getLastRow() + 1, 1, data.length, header.length).setValues(data);
 }
 

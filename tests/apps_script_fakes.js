@@ -24,7 +24,7 @@ for (const name of SERVICES) {
 vm.runInNewContext(code, guarded, { filename: file });
 
 // 2. The fakes.
-const record = { sent: [], triggers: [], created: [], logs: [] };
+const record = { sent: [], triggers: (fx.triggers || []).slice(), created: [], logs: [] };
 const iter = (items) => { let i = 0; return { hasNext: () => i < items.length, next: () => items[i++] }; };
 
 function makeSheet(name, rows) {
@@ -34,7 +34,17 @@ function makeSheet(name, rows) {
     getName: () => name,
     getLastRow: () => data.length,
     getLastColumn: () => width(),
-    getDataRange: () => sheet.getRange(1, 1, Math.max(data.length, 1), Math.max(width(), 1)),
+    getDataRange() {
+      const range = sheet.getRange(1, 1, Math.max(data.length, 1), Math.max(width(), 1));
+      const read = range.getValues;
+      range.getValues = () => {
+        const snapshot = read();
+        const swap = fx.swap_after_read;         // simulate someone sorting the sheet right after the read
+        if (swap) [data[swap[0]], data[swap[1]]] = [data[swap[1]], data[swap[0]]];
+        return snapshot;
+      };
+      return range;
+    },
     getRange(row, col, nRows = 1, nCols = 1) {
       return {
         getValues: () => Array.from({ length: nRows }, (_, r) =>
@@ -47,6 +57,7 @@ function makeSheet(name, rows) {
           return this;
         },
         setValue(v) { return this.setValues([[v]]); },
+        getValue() { return this.getValues()[0][0]; },
       };
     },
     _data: data,
@@ -70,10 +81,14 @@ const driveFiles = (fx.drive || []).map((f, i) => ({
   getUrl: () => "https://drive.example/file" + i,
   getBlob: () => ({ getDataAsString: () => f.text || "" }),
   getParents: () => iter([folder]),
-  makeCopy(name) { record.created.push(name); return { getId: () => "copy" }; },
+  makeCopy(name) {
+    record.created.push(name);
+    return { getId: () => "copy", setTrashed: (t) => { record.trashed = t; } };
+  },
 }));
 const folder = { getFiles: () => iter(driveFiles), getFolders: () => iter([]) };
-const props = {};
+const props = Object.assign({}, fx.properties || {});
+let triggerIds = 0;
 
 function parseCsv(text, delim = ",") {
   const rows = [];
@@ -92,6 +107,7 @@ function parseCsv(text, delim = ",") {
 }
 
 const event = (e) => ({
+  _start: new Date(e.start), _end: new Date(e.end),
   getTitle: () => e.title, getLocation: () => e.location || "", isAllDayEvent: () => !!e.allDay,
   getStartTime: () => new Date(e.start), getEndTime: () => new Date(e.end),
 });
@@ -104,7 +120,7 @@ const fakes = {
     warn: (...a) => { console.log("WARN", ...a); },
     error: (...a) => { console.log("ERROR", ...a); },
   },
-  SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, openById: () => spreadsheet, getUi: () => ui },
+  SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, openById: () => spreadsheet, getUi: () => ui, flush() {} },
   DocumentApp: {
     getUi: () => ui,
     openById: () => ({ getBody: () => docBody, getHeader: () => null, getFooter: () => null, saveAndClose() {},
@@ -133,7 +149,10 @@ const fakes = {
     })),
   },
   CalendarApp: {
-    getDefaultCalendar: () => ({ getName: () => "Default", getEvents: () => (fx.events || []).map(event) }),
+    getDefaultCalendar: () => ({
+      getName: () => "Default",
+      getEvents: (start, end) => (fx.events || []).map(event).filter((ev) => ev._start < end && ev._end > start),
+    }),
     getCalendarById: () => null,
   },
   UrlFetchApp: {
@@ -145,18 +164,19 @@ const fakes = {
     },
   },
   ScriptApp: {
-    getProjectTriggers: () => record.triggers.map((t) => ({ getHandlerFunction: () => t.fn })),
-    deleteTrigger() {},
+    getProjectTriggers: () => record.triggers.map((t) => ({ getHandlerFunction: () => t.fn, getUniqueId: () => t.id })),
+    deleteTrigger(handle) { record.triggers = record.triggers.filter((t) => t.id !== handle.getUniqueId()); },
     newTrigger(fn) {
-      const t = { fn };
+      const t = { fn, id: "t" + (++triggerIds) };
       const b = { timeBased: () => b, everyDays(n) { t.days = n; return b; }, atHour(h) { t.hour = h; return b; },
-        everyHours(n) { t.hours = n; return b; }, create() { record.triggers.push(t); } };
+        everyHours(n) { t.hours = n; return b; },
+        create() { record.triggers.push(t); return { getUniqueId: () => t.id, getHandlerFunction: () => fn }; } };
       return b;
     },
   },
   PropertiesService: { getScriptProperties: () => ({
     getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
   ContentService: {
     MimeType: { JSON: "application/json" },
     createTextOutput: (text) => ({ setMimeType: () => ({ text }) }),

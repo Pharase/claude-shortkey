@@ -9,6 +9,7 @@ Real behaviour on Google's servers is not tested here: the templates stay marked
 Run:  python3 -m unittest tests.test_apps_script -v   (skipped when node is not installed)
 """
 import json
+from datetime import datetime, timedelta, timezone
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,10 @@ import shortkey  # noqa: E402
 FAKES = ROOT / "tests" / "apps_script_fakes.js"
 NODE = shutil.which("node")
 
+_NOW = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+_iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+SOON, SOON_END, LATER = _iso(_NOW + timedelta(days=1)), _iso(_NOW + timedelta(days=1, minutes=15)), _iso(_NOW + timedelta(days=10))
+
 PEOPLE = [["email", "name", "score"], ["ann@example.com", "Ann", 88], ["bob@example.com", "Bob", 72], ["", "Nobody", 1]]
 
 # id -> (vars, fixtures, check(record, stdout))
@@ -31,7 +36,8 @@ SCENARIOS = {
                       {}, lambda r, out: ("rows 1" in out and r["sheets"]["Data"] == [["a"], [1]])),
     "gas-http-get": ({"url": "https://api.example/x", "method": "POST", "body": {"k": 1}},
                      {"fetch": {"code": 201, "text": '{"ok":true}'}},
-                     lambda r, out: (r["result"] == 201 and r["fetch"]["options"]["method"] == "post"
+                     lambda r, out: (r["result"] == 201 and r["fetch"]["url"] == "https://api.example/x"
+                                     and r["fetch"]["options"]["method"] == "post"
                                      and json.loads(r["fetch"]["options"]["payload"]) == {"k": 1}
                                      and '"ok": true' in out)),
     "gas-http-server": ({}, {"calls": [["doPost", [{"postData": {"contents": '{"name":"a"}'}}]],
@@ -59,15 +65,19 @@ SCENARIOS = {
                            {"to": "ann@example.com", "subject": "Score for Ann", "body": "Ann: 88 ($x {missing})"},
                            {"to": "bob@example.com", "subject": "Score for Bob", "body": "Bob: 72 ($x {missing})"}]
                            and r["sheets"]["People"][0][-1] == "sent" and r["sheets"]["People"][1][-1])),
-    "gas-calendar-events": ({}, {"events": [{"title": "Standup", "start": "2026-12-24T09:00:00Z",
-                                             "end": "2026-12-24T09:15:00Z"}]},
-                            lambda r, out: "2026-12-24 09:00 - 09:15  Standup" in out),
+    "gas-calendar-events": ({"days": 3}, {"events": [{"title": "Standup", "start": SOON, "end": SOON_END},
+                                                      {"title": "Too late", "start": LATER, "end": LATER}]},
+                            lambda r, out: (len(r["result"]) == 1 and r["result"][0]["title"] == "Standup"
+                                            and SOON[:16].replace("T", " ") + " - " + SOON_END[11:16] + "  Standup" in out)),
     "gas-doc-from-template": ({"template_id": "file0", "values": {"name": "Ann", "a.b": "$1"}},
                               {"drive": [{"name": "Template"}]},
-                              lambda r, out: (r["created"] == ["Letter for Ann"]
-                                              and r["replaced"] == {"\\{name\\}": "Ann", "\\{a\\.b\\}": "$1"})),
-    "gas-time-trigger": ({"function_name": "report", "every_hours": 6}, {"calls": [["installTrigger", []], ["installTrigger", []]]},
-                         lambda r, out: r["triggers"][-1] == {"fn": "report", "hours": 6}),
+                              lambda r, out: (r["created"] == ["Letter for Ann"] and "trashed" not in r
+                                              and r["replaced"] == {"\\{name\\}": "Ann", "\\{a\\.b\\}": "\\$1"})),
+    "gas-time-trigger": ({"function_name": "report", "every_hours": 6},
+                         {"triggers": [{"fn": "report", "id": "old", "days": 1}, {"fn": "other", "id": "keep"}],
+                          "calls": [["installTrigger", []], ["installTrigger", []]]},
+                         lambda r, out: [t for t in r["triggers"] if t["fn"] == "report"] == [{"fn": "report", "id": "t2", "hours": 6}]
+                         and any(t["id"] == "keep" for t in r["triggers"])),
     "gas-custom-menu": ({}, {}, lambda r, out: r["menu"] == {"title": "Tools", "items": [["Say hello", "sayHello"]]}),
 }
 
@@ -115,6 +125,46 @@ class AppsScriptTemplates(unittest.TestCase):
             with self.subTest(tid):
                 record, out = self.run_tpl(tid, values, fixtures)
                 self.assertTrue(check(record, out), f"{tid}: unexpected result\n{out}\n{json.dumps(record)[:1500]}")
+
+    def test_web_app_rejects_bad_bodies_and_wrong_tokens(self):
+        bad = {"calls": [["doPost", [{"postData": {"contents": "[1, 2]"}}]]]}
+        self.assertEqual(self.run_tpl("gas-http-server", {}, bad)[0]["result"], {"error": "body must be a JSON object"})
+        full = {"calls": [["doPost", [{"postData": {"contents": '{"text": "' + "x" * 200 + '"}'}}]]]}
+        self.assertEqual(self.run_tpl("gas-http-server", {"max_bytes": 100}, full)[0]["result"]["error"], "store is full")
+        locked = {"properties": {"API_TOKEN": "s3"}, "calls": [["doGet", [{"parameter": {"path": "health"}}]]]}
+        self.assertEqual(self.run_tpl("gas-http-server", {}, locked)[0]["result"], {"error": "unauthorized"})
+        locked["calls"] = [["doGet", [{"parameter": {"path": "health", "token": "s3"}}]]]
+        self.assertEqual(self.run_tpl("gas-http-server", {}, locked)[0]["result"], {"ok": True})
+
+    def test_custom_menu_only_takes_known_apps(self):
+        t = self.tpls["gas-custom-menu"]
+        code, _ = shortkey.render(t, {"app": "SpreadsheetApp; MailApp.sendEmail('x','y','z')"})
+        src = self.work / "menu-bad.gs"
+        src.write_text(code, encoding="utf-8")
+        p = subprocess.run([NODE, str(FAKES), str(src), "onOpen"], capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("unknown app", p.stderr + p.stdout)
+
+    def test_sheet_append_keeps_formulas_as_text(self):
+        record, _ = self.run_tpl("gas-sheet-append", {"rows": [{"a": "=IMPORTXML(\"x\")"}], "add_timestamp": False}, {})
+        self.assertEqual(record["sheets"]["Log"], [["a"], ["'=IMPORTXML(\"x\")"]])
+
+    def test_mail_merge_skips_rows_that_moved(self):
+        # Someone sorts the sheet right after the script read it: rows 2 and 3 swap places.
+        record, out = self.run_tpl("gas-mail-merge", {"sheet": "People", "dry_run": False},
+                                   {"sheets": {"People": PEOPLE}, "swap_after_read": [1, 2]})
+        self.assertEqual(record["sent"], [])
+        self.assertIn("changed during the run; skipped ann@example.com", out)
+        self.assertEqual([row[3] if len(row) > 3 else "" for row in record["sheets"]["People"][1:]], ["", "", ""])
+
+    def test_run_says_where_to_put_the_file_and_what_to_run(self):
+        out = shortkey.t_run({"id": "gas-http-server", "vars": {}, "cwd": str(self.work)})
+        self.assertIn("`clasp push` does not upload", out)
+        self.assertIn("Deploy > New deployment > Web app", out)
+        out = shortkey.t_run({"id": "gas-time-trigger", "vars": {}, "cwd": str(self.work), "out": "src/T.gs"})
+        self.assertNotIn("does not upload", out)
+        self.assertIn("run installTrigger() in the Apps Script editor", out)
+        self.assertTrue((self.work / "src" / "T.gs").exists())
 
     def test_mail_merge_dry_run_sends_nothing(self):
         record, out = self.run_tpl("gas-mail-merge", {"sheet": "People"}, {"sheets": {"People": PEOPLE}})

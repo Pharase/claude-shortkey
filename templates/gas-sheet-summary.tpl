@@ -32,10 +32,10 @@ function main() {
       console.log("  " + col + ": numeric n=" + nums.length + " min=" + sorted[0] + " max=" + sorted[sorted.length - 1] +
         " mean=" + mean.toPrecision(4) + " sum=" + nums.reduce((a, b) => a + b, 0));
     } else {
-      const counts = {};
-      vals.forEach((v) => { const k = String(v); counts[k] = (counts[k] || 0) + 1; });
-      const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-      console.log("  " + col + ": text n=" + vals.length + " unique=" + Object.keys(counts).length +
+      const counts = new Map();
+      vals.forEach((v) => { const k = String(v); counts.set(k, (counts.get(k) || 0) + 1); });
+      const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+      console.log("  " + col + ": text n=" + vals.length + " unique=" + counts.size +
         " top=" + JSON.stringify(top));
     }
   });

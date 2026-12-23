@@ -19,7 +19,7 @@ const ROOT = {{root|q}};
 const PATTERN = {{pattern|q}};
 const MIN_KB = {{min_kb}};
 const LIMIT = {{limit}};
-const MAX_SCAN = 5000; // stay well inside the 6-minute execution limit
+const MAX_SCAN = 5000; // files and folders visited: stay well inside the 6-minute execution limit
 
 function main() {
   const re = new RegExp("^" + PATTERN.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
@@ -39,13 +39,14 @@ function main() {
     const queue = [DriveApp.getFolderById(ROOT)];
     while (queue.length && scanned < MAX_SCAN) {
       const folder = queue.shift();
+      scanned++;
       visit(folder.getFiles());
       const subs = folder.getFolders();
-      while (subs.hasNext()) queue.push(subs.next());
+      while (subs.hasNext() && scanned + queue.length < MAX_SCAN) queue.push(subs.next());
     }
   }
   found.sort((a, b) => b.kb - a.kb);
-  console.log("matched " + found.length + " of " + scanned + " files scanned" + (scanned >= MAX_SCAN ? " (scan limit reached)" : ""));
+  console.log("matched " + found.length + " of " + scanned + " files and folders scanned" + (scanned >= MAX_SCAN ? " (scan limit reached)" : ""));
   found.slice(0, LIMIT).forEach((f) => console.log(f.kb.toFixed(1).padStart(10) + " KB  " + f.name + "  " + f.url));
   return found.slice(0, LIMIT);
 }

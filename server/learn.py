@@ -573,6 +573,12 @@ def build_template(entry):
     code = "\n".join(lines[:at] + header_lines + lines[at:])
     header = {"id": tid, "lang": lang, "family": tid, "desc": desc, "tags": tags, "auto": True,
               "learned_from": len(entry.get("occasions", [])) or entry["count"], "vars": vars_}
+    if lang == "appsscript":   # runs only on Google's servers: never checked here, and it needs a function to run
+        header["untested"] = True
+        fn = next((m.group(1) for m in re.finditer(r"^function\s+([A-Za-z_$][\w$]*)\s*\(", code, re.M)
+                   if not m.group(1).endswith("_")), None)
+        if fn:
+            header["entry"] = fn
     return tid, json.dumps(header, indent=2, ensure_ascii=False) + "\n---\n" + code
 
 

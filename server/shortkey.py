@@ -84,9 +84,12 @@ EXT = {"python": "py", "javascript": "mjs", "typescript": "mts", "bash": "sh", "
        "abl": "p", "dart": "dart", "flutter": "dart", "appsscript": "gs"}
 NO_AUTORUN_LANGS = {"flutter", "appsscript"}  # apps that need a device/emulator, or Google's servers
 # What to do with a written file that shortkey cannot run itself. {entry} = the template's "entry" function.
-NEXT_STEP = {"appsscript": "Apps Script runs on Google's servers: write it into a clasp project (e.g. out=\"src/Code.gs\" "
-                           "with cwd at the project), `clasp push`, then run {entry}() in the Apps Script editor. "
-                           "See docs/apps-script.md."}
+# A template's own "next_step" header replaces this (e.g. a web app is deployed, not run).
+NEXT_STEP = {"appsscript": "Apps Script runs on Google's servers: `clasp push` from the clasp project, then run "
+                           "{entry}() in the Apps Script editor. See docs/apps-script.md."}
+# Languages whose file must sit inside a project folder to be deployed (the default out does not).
+NEEDS_PROJECT_OUT = {"appsscript": "this file is in shortkey_out/, which `clasp push` does not upload: run again with "
+                                   "cwd = the clasp project and out = a path in its rootDir, e.g. out=\"src/{id}.gs\""}
 
 PH = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|\s*([a-z0-9]+)\s*)?\}\}")
 
@@ -529,8 +532,11 @@ def t_run(args):
         should_run = tpl.get("autorun", tpl["lang"] not in NO_AUTORUN_LANGS)
     extra = [str(a) for a in tpl.get("run_args", [])] + [str(a) for a in args.get("args", [])]
     if not should_run:
-        if tpl["lang"] in NEXT_STEP:
-            msg.append(NEXT_STEP[tpl["lang"]].format(entry=tpl.get("entry", "main")))
+        if tpl["lang"] in NEEDS_PROJECT_OUT and not args.get("out"):
+            msg.append("note: " + NEEDS_PROJECT_OUT[tpl["lang"]].format(id=tid))
+        step = tpl.get("next_step") or NEXT_STEP.get(tpl["lang"])
+        if step:
+            msg.append(step.format(entry=tpl.get("entry", "main")))
         try:
             p = plan(tpl, path, code)
         except LookupError as e:

@@ -24,6 +24,8 @@ Apps Script CLI. The file is never run locally.
 
 `gas-http-get`, `gas-http-server`, `gas-csv-summary` and `gas-find-files` share families with the other
 languages, so `shortkey_trace` and `to_lang` convert between them (for example `py-csv-summary` ↔ `gas-csv-summary`).
+The logic carries over, but the places don't: in `gas-csv-summary` and `gas-find-files`, `path` is a file name in
+Google Drive and `root` is a Drive folder ID, not a local path, so give the target's own location when you convert.
 
 Top-level code holds only constants: Apps Script runs it before every function call, so every service call is
 inside a function. IDs and keys don't belong in code; keep them in script properties
@@ -64,12 +66,25 @@ clasp pull            # bring back edits made in the online editor
 The first run of a function asks you to allow the Google services it uses. Logs appear in the editor's
 Execution log and under Executions.
 
-All files in a project share one global scope, so two templates that define the same function name
-(most use `main`) can't sit side by side. Rename the function when you keep several, or use
-`gas-universal` and put the logic in `body`.
+All files in a project share one global scope, so two templates that define the same top-level name can't sit
+side by side: most use `main`, and several share constants such as `SHEET` or `SPREADSHEET_ID`. Apps Script then
+refuses to save the project. Keep one template per project, rename the clashing names, or use `gas-universal` and
+put the logic in `body`.
 
 Web apps (`gas-http-server`): Deploy > New deployment > Web app in the editor, or `clasp deploy`. The manifest in
-the starter runs the app as you and allows only you to call it; change `webapp.access` to widen it.
+the starter runs the app as you and allows only you to call it. If you widen `webapp.access`, set the script
+property `API_TOKEN` first (Project settings > Script properties): every request must then send `?token=` with that
+value. The store is script properties, so it holds a few KB (`max_bytes`) and a retried POST adds the item again;
+use a Sheet for anything bigger or shared.
+
+Safety defaults in the templates:
+- `gas-mail-merge` only logs until `dry_run` is false. It holds a lock so two runs can't send the same row, logs each
+  send, marks the row right after it, and skips a row whose address changed under it (don't sort the sheet mid-run).
+  If a run stops between a send and its mark, the log shows who already got the email: mark that row before running again.
+- `gas-sheet-append` and `writeRows_` store text that starts with `=` as text, not as a formula
+  (`allow_formulas: true` turns that off for `gas-sheet-append`).
+- `gas-time-trigger` creates the new trigger before removing the old ones, so the function is never left unscheduled.
+- `gas-doc-from-template` moves the copy to the trash if filling it fails.
 
 ## Permissions (`oauthScopes`)
 

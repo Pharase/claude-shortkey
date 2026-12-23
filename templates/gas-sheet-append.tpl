@@ -9,7 +9,8 @@
     "spreadsheet_id": {"default": "", "desc": "empty = the spreadsheet this script is bound to"},
     "sheet": {"default": "Log"},
     "rows": {"default": [{"name": "example", "value": 1}], "desc": "list of objects; keys become columns"},
-    "add_timestamp": {"default": true, "desc": "add a timestamp column"}
+    "add_timestamp": {"default": true, "desc": "add a timestamp column"},
+    "allow_formulas": {"default": false, "desc": "false = text starting with = is stored as text, not run as a formula"}
   }
 }
 ---
@@ -18,6 +19,7 @@ const SPREADSHEET_ID = {{spreadsheet_id|q}};
 const SHEET = {{sheet|q}};
 const ROWS = {{rows|json}};
 const ADD_TIMESTAMP = {{add_timestamp|json}};
+const ALLOW_FORMULAS = {{allow_formulas|json}};
 
 function main() {
   const n = appendRows_(ROWS);
@@ -37,7 +39,8 @@ function appendRows_(rows) {
     objs.forEach((r) => Object.keys(r).forEach((k) => { if (!header.includes(k)) header.push(k); }));
     if (!header.length || !objs.length) return 0;
     sh.getRange(1, 1, 1, header.length).setValues([header]);
-    const data = objs.map((r) => header.map((k) => (k in r ? r[k] : "")));
+    const cell = (v) => (!ALLOW_FORMULAS && typeof v === "string" && v.startsWith("=") ? "'" + v : v);
+    const data = objs.map((r) => header.map((k) => (k in r ? cell(r[k]) : "")));
     sh.getRange(sh.getLastRow() + 1, 1, data.length, header.length).setValues(data);
     return data.length;
   } finally {

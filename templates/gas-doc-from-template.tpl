@@ -22,15 +22,21 @@ const VALUES = {{values|json}};
 function main() {
   if (!TEMPLATE_ID) throw new Error("set TEMPLATE_ID to the ID of a Google Doc");
   const fill = (text) => text.replace(/\{([^{}]+)\}/g, (m, k) => (k in VALUES ? String(VALUES[k]) : m));
+  const pattern = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");   // replaceText takes a regex...
+  const literal = (s) => s.replace(/[$\\]/g, "\\$&");                  // ...and treats $ and \ in the value specially
   const template = DriveApp.getFileById(TEMPLATE_ID);
   const folder = FOLDER_ID ? DriveApp.getFolderById(FOLDER_ID) : template.getParents().next();
   const copy = template.makeCopy(fill(NAME), folder);
-  const doc = DocumentApp.openById(copy.getId());
-  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  [doc.getBody(), doc.getHeader(), doc.getFooter()].filter(Boolean).forEach((section) => {
-    Object.keys(VALUES).forEach((k) => section.replaceText(escape("{" + k + "}"), String(VALUES[k])));
-  });
-  doc.saveAndClose();
-  console.log("created " + doc.getName() + ": " + doc.getUrl());
-  return doc.getUrl();
+  try {
+    const doc = DocumentApp.openById(copy.getId());
+    [doc.getBody(), doc.getHeader(), doc.getFooter()].filter(Boolean).forEach((section) => {
+      Object.keys(VALUES).forEach((k) => section.replaceText(pattern("{" + k + "}"), literal(String(VALUES[k]))));
+    });
+    doc.saveAndClose();
+    console.log("created " + doc.getName() + ": " + doc.getUrl());
+    return doc.getUrl();
+  } catch (e) {
+    copy.setTrashed(true);   // don't leave a half-filled copy behind
+    throw e;
+  }
 }
