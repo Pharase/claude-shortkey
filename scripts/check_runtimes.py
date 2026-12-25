@@ -63,6 +63,8 @@ REQS = [
      {"any": "see https://docs.flutter.dev/get-started/install", "brew": "brew install --cask flutter"}),
     ("abl", "OpenEdge ABL (_progres)", ["_progres"], None, None,
      {"any": "install Progress OpenEdge (licensed): https://www.progress.com/openedge"}),
+    ("appsscript", "Google Apps Script CLI (clasp)", ["clasp"], ["--version"], (2, 4),
+     {"npm": "npm install -g @google/clasp  # then: clasp login", "any": "see https://github.com/google/clasp"}),
 ]
 
 

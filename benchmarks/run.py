@@ -41,7 +41,8 @@ OUT_PRICE = 5.0
 LANG_NAMES = {"python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "bash": "Bash",
               "go": "Go", "ruby": "Ruby", "php": "PHP", "rust": "Rust", "java": "Java", "csharp": "C#",
               "c": "C", "cpp": "C++", "powershell": "PowerShell", "r": "R", "lua": "Lua",
-              "kotlin": "Kotlin", "dart": "Dart", "flutter": "Flutter", "abl": "OpenEdge ABL"}
+              "kotlin": "Kotlin", "dart": "Dart", "flutter": "Flutter", "abl": "OpenEdge ABL",
+              "appsscript": "Google Apps Script"}
 
 
 def tok(s):

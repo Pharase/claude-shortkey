@@ -76,9 +76,10 @@ EXT_LANG = {
     ".ts": "typescript", ".mts": "typescript", ".sh": "bash", ".bash": "bash", ".zsh": "bash",
     ".go": "go", ".rb": "ruby", ".php": "php", ".rs": "rust", ".java": "java", ".cs": "csharp",
     ".c": "c", ".cpp": "cpp", ".cc": "cpp", ".cxx": "cpp", ".ps1": "powershell", ".r": "r",
-    ".lua": "lua", ".kts": "kotlin", ".p": "abl", ".dart": "dart",
+    ".lua": "lua", ".kts": "kotlin", ".p": "abl", ".dart": "dart", ".gs": "appsscript",
 }
-SINGLE_QUOTE_STRINGS = {"python", "javascript", "typescript", "ruby", "php", "lua", "r", "bash", "powershell", "dart"}
+SINGLE_QUOTE_STRINGS = {"python", "javascript", "typescript", "ruby", "php", "lua", "r", "bash", "powershell", "dart",
+                        "appsscript"}
 HASH_COMMENTS = {"python", "ruby", "bash", "r", "powershell"}
 DOLLAR_VARS = {"php", "powershell", "bash"}
 COMMENT = {"python": "#", "ruby": "#", "bash": "#", "r": "#", "powershell": "#", "lua": "--", "abl": "/*"}
@@ -135,7 +136,7 @@ def lexer(lang):
     if lang not in HASH_COMMENTS:
         comment.append(r"//[^\n]*|/\*[\s\S]*?\*/")
     raw = [r'"""[\s\S]*?"""', r"'''[\s\S]*?'''"]
-    if lang in ("javascript", "typescript", "bash", "go"):
+    if lang in ("javascript", "typescript", "appsscript", "bash", "go"):
         raw.append(r"`[^`]*`")
     if lang == "rust":
         raw.append(r'r#*"[\s\S]*?"#*')
@@ -572,6 +573,12 @@ def build_template(entry):
     code = "\n".join(lines[:at] + header_lines + lines[at:])
     header = {"id": tid, "lang": lang, "family": tid, "desc": desc, "tags": tags, "auto": True,
               "learned_from": len(entry.get("occasions", [])) or entry["count"], "vars": vars_}
+    if lang == "appsscript":   # runs only on Google's servers: never checked here, and it needs a function to run
+        header["untested"] = True
+        fn = next((m.group(1) for m in re.finditer(r"^function\s+([A-Za-z_$][\w$]*)\s*\(", code, re.M)
+                   if not m.group(1).endswith("_")), None)
+        if fn:
+            header["entry"] = fn
     return tid, json.dumps(header, indent=2, ensure_ascii=False) + "\n---\n" + code
 
 

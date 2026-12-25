@@ -1,7 +1,7 @@
 """Search quality benchmark for TemplateIndex.
 
 Queries are realistic, noisy, synonym-heavy, use language aliases and contain typos.
-Each targets one of the 16 original templates, searched against the full library
+Each targets one of the 16 original templates (and a few Apps Script ones), searched against the full library
 (all languages), so other languages' look-alike templates act as distractors.
 
 Run:  python3 -m unittest tests.test_search_recall -v
@@ -54,6 +54,10 @@ CASES = [
     ("archive folder with timestamp zip", "zsh", "sh-backup-dir"),
     ("find biggest files disk usage cleanup", "sh", "sh-find-large"),
     ("what is eating my disk space", "shell", "sh-find-large"),
+    ("send personalized emails from a spreadsheet", "gs", "gas-mail-merge"),
+    ("append a row to google sheets", "apps script", "gas-sheet-append"),
+    ("list unread gmail threads", "gas", "gas-gmail-search"),
+    ("run my function every day on a schedule", "googlescript", "gas-time-trigger"),
 ]
 
 UNRELATED = [

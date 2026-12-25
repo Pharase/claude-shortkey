@@ -4,3 +4,5 @@ shortkey_out/
 *.db
 .DS_Store
 build/
+.clasp.json
+.clasprc.json

@@ -1,0 +1,4 @@
+# clasp pushes every file under rootDir (src/) except these.
+**/node_modules/**
+**/*.md
+**/.DS_Store

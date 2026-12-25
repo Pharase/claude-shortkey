@@ -236,6 +236,17 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
         self.assertEqual(meta["vars"]["file"]["default"], "c.txt")
         self.assertTrue(body.split("\n---\n")[-1].startswith("// shortkey learned template"))
 
+    def test_apps_script_is_marked_untested_with_its_entry(self):
+        gs = ('const SHEET = "{s}";\nconst LIMIT = {n};\n\nfunction header_(sh) {{\n  return sh.getRange(1, 1).getValue();\n}}\n\n'
+              'function logTop() {{\n  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET);\n'
+              '  console.log(header_(sh), sh.getLastRow(), LIMIT);\n}}\n')
+        for d, sheet, n in (("a", "One", 3), ("b", "Two", 5), ("c", "Three", 7)):
+            self.write_event(f"{d}/Top.gs", gs.format(s=sheet, n=n))
+        meta, _ = self.meta()
+        self.assertEqual(meta["lang"], "appsscript")
+        self.assertTrue(meta["untested"])
+        self.assertEqual(meta["entry"], "logTop")
+
     def test_shebang_stays_first(self):
         code = "#!/usr/bin/env python3\n" + script()
         for d in "abc":
