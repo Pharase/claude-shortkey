@@ -12,6 +12,8 @@ jobs:
             os: ubuntu-22.04
           - python: "3.13"
             os: ubuntu-latest
+          - python: "3.13"
+            os: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

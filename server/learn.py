@@ -2,7 +2,7 @@
 """
 Auto-learning: turn code that Claude writes or runs often into shortkey templates.
 
-Claude Code calls this as a PostToolUse hook (see hooks/hooks.json):
+Optional: the plugin ships no hook. Users can add this as a PostToolUse hook in their own settings (see README):
     python3 -S learn.py hook      < hook JSON on stdin
 
 For each code file written, edited or run:
@@ -594,9 +594,10 @@ def write_template(entry):
     d = _tpl_dir()
     d.mkdir(parents=True, exist_ok=True)
     dest = d / f"{tid}.tpl"
-    if not dest.exists() or dest.read_text() != text:
+    data = text.encode("utf-8")          # not write_text: its default encoding on Windows is not UTF-8
+    if not dest.exists() or dest.read_bytes() != data:
         tmp = d / f".{tid}.tmp{os.getpid()}"
-        tmp.write_text(text)
+        tmp.write_bytes(data)
         os.replace(tmp, dest)            # atomic; also changes the folder's mtime (cache signal)
     entry["template"] = tid
     entry.pop("invalid", None)
@@ -742,7 +743,7 @@ def promote(key):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
-            learned, notes = handle_hook(json.load(sys.stdin))
+            learned, notes = handle_hook(json.load(sys.stdin.buffer))
             if learned:
                 log("learned", learned)
             if notes:  # shown to Claude as extra context after the tool call

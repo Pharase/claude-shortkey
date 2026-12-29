@@ -25,7 +25,7 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 - **No setup:** Python 3.9+ standard library only. No `pip install`.
 - **178 built-in templates in 20 languages:** Python, JavaScript, TypeScript, Bash, Go, Ruby, PHP, Rust, Java, C#, C, C++, PowerShell, R, Lua, Kotlin, Dart, Flutter, OpenEdge ABL and Google Apps Script. Each language also has a **universal skeleton** for tasks without a template.
 - **Trace and convert:** any code traces back to its template and the values filled in. Convert it to another language with one call.
-- **Learns by itself:** code that Claude writes or runs again and again becomes a new template automatically (Claude Code).
+- **Can learn by itself (optional):** add one hook to your settings, and code that Claude writes or runs again and again becomes a new template. See [Auto-learning](#auto-learning-optional).
 - **Smart search:** BM25 ranking with synonyms, stemming and typo tolerance. When nothing fits, you get the language's universal skeleton instead of a wrong guess.
 - **Fast:** templates and the search index stay in memory, compiled programs are cached by source hash, and JavaScript/TypeScript run on bun or deno when installed.
 - **Works with local models:** Claude Code learns templates; a local model (e.g. Ollama) can reuse the same folder over MCP. Templates carry `VARS:`/`RETURNS:` comments so small models fill in values safely.
@@ -179,7 +179,7 @@ the install command for your platform. `--json` for scripts, `--strict` to fail 
 - **Everything stays in memory.** Templates, their parsed metadata, trace patterns, the search index and usage stats are loaded once per server process. Changes are noticed with a few `stat` calls, at most every 2 seconds (`SHORTKEY_RELOAD_SECONDS`); nothing is re-read unless a file changed.
 - **Compiled programs are cached.** Rust, C, C++ and Java builds are stored in `~/.claude-shortkey/bin_cache/`, keyed by SHA-256 of the source, compiler and flags. A warm run skips the compiler entirely; the cache keeps the 200 most recently used builds (`SHORTKEY_BIN_CACHE_MAX`).
 - **Fast JavaScript and TypeScript.** shortkey uses `bun`, then `deno`, then `node` / `tsx`, whichever is installed first. Force one with `SHORTKEY_JS_RUNTIME=node`.
-- **A light hook.** The learning hook starts Python with `-S`, recognizes known templates by one lookup in a precomputed fingerprint table, and does about 2 ms of work per file.
+- **A light hook.** The optional learning hook starts Python with `-S`, recognizes known templates by one lookup in a precomputed fingerprint table, and does about 2 ms of work per file.
 
 ## Families, trace and conversion
 
@@ -202,9 +202,30 @@ Code that was edited by hand is still recognized as a close match (`edited`, wit
 
 **Universal skeletons.** When the template you need doesn't exist in a language, `shortkey_find`, `shortkey_trace` and `shortkey_run` return that language's `<prefix>-universal` skeleton instead. For example, Go has no sqlite template, so you get `go-universal`. Each skeleton already has the usual imports, read/write helpers, a `main` with error handling and exit codes, and `args`. Claude sends only `body`, the core logic, plus optional `imports` and `helpers`. Multi-line bodies are indented automatically. The result also names a template in another language to port the logic from.
 
-## Auto-learning (Claude Code)
+## Auto-learning (optional)
 
-The plugin's `PostToolUse` hook watches files that Claude **writes, edits or runs**:
+The plugin installs no hooks, so auto-learning is off until you turn it on. Clone this repository, then add this to your own `~/.claude/settings.json` with the real path (on Windows, use `python` if `python3` is not found):
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -S \"/path/to/claude-shortkey/server/learn.py\" hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The hook runs `server/learn.py` on your computer after each matching tool call. It watches files that Claude **writes, edits or runs**:
 
 1. **Structural fingerprint.** Comments and whitespace are dropped, strings and numbers become placeholders, import lines are sorted, and locally defined names (variables, parameters, functions) are renamed by order of first use. Two scripts that differ only in values or variable names get the same fingerprint; a script that calls a different function does not.
 2. **Known template?** One lookup in a precomputed table of all templates' fingerprints. If Claude hand-wrote code that already is a template, nothing new is learned. Claude gets a note with the template and the exact `shortkey_run` call, including the values it used, and `shortkey_stats` counts a missed saving.
@@ -218,7 +239,7 @@ The plugin's `PostToolUse` hook watches files that Claude **writes, edits or run
 6. **Safe for small models.** It starts with a comment block that lists the variables, their types and defaults, and what the program returns.
 7. Each later occasion **updates the template** with new defaults and variables.
 
-Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
+Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; to turn learning off, remove the hook or set `SHORTKEY_LEARN=0`.
 
 ## Search
 
@@ -287,7 +308,7 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_MAX_OUTPUT` | `2000` | max characters of program output returned to Claude |
 | `SHORTKEY_TIMEOUT` | `60` | seconds before a run is stopped |
 | `SHORTKEY_MIN_SCORE` | `2.5` | search confidence cutoff |
-| `SHORTKEY_LEARN` / `SHORTKEY_LEARN_MIN` | `1` / `3` | auto-learning on/off; separate occasions needed |
+| `SHORTKEY_LEARN` / `SHORTKEY_LEARN_MIN` | `1` / `3` | auto-learning on/off (needs the hook); separate occasions needed |
 | `SHORTKEY_LEARN_WINDOW` | `600` | seconds in which repeats of the same file count as one occasion |
 | `SHORTKEY_RELOAD_SECONDS` | `2` | how often the server checks template folders for changes |
 | `SHORTKEY_BIN_CACHE_MAX` | `200` | compiled builds kept in `bin_cache/` |
@@ -313,7 +334,7 @@ export SHORTKEY_PROVIDER=openai SHORTKEY_MODEL=qwen2.5-coder:7b
 - validation of the format, declared and used variables, defaults, 5–8 tags and syntax
 - one retry with the reason; after a second failure nothing is saved
 
-**Hybrid workflow:** Claude Code teaches (its hook learns templates), and a local model in any MCP client (e.g. Continue with Ollama) reuses the same `~/.claude-shortkey/templates/`. Small models only pick a template and fill in values, and the `VARS:` / `RETURNS:` / `BODY:` comments tell them exactly what they may change.
+**Hybrid workflow:** Claude Code teaches (it saves templates, and the optional hook learns them), and a local model in any MCP client (e.g. Continue with Ollama) reuses the same `~/.claude-shortkey/templates/`. Small models only pick a template and fill in values, and the `VARS:` / `RETURNS:` / `BODY:` comments tell them exactly what they may change.
 Setup, a Continue config example and rules for small models: [docs/local-models.md](docs/local-models.md), [rules/shortkey-local.md](rules/shortkey-local.md).
 
 ## Benchmarks
@@ -375,7 +396,7 @@ How to read it:
 
 ## When it helps, and when it doesn't
 
-- ✅ Repeated, common scripts: data checks, fetches, file chores, scaffolds, and anything you run again and again (auto-learned).
+- ✅ Repeated, common scripts: data checks, fetches, file chores, scaffolds, and anything you run again and again.
 - ✅ Teams: share a template folder, and every repeated task costs a few tokens.
 - ❌ One-line commands, or code that is mostly custom logic. Claude still has to write that.
 - The eight tool definitions cost about 760 **input** tokens per session. Input tokens are cheaper than output tokens and usually cached, so a few uses per session cover that cost.

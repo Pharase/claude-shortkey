@@ -1005,7 +1005,7 @@ TOOLS.append(
      "fn": t_trace})
 TOOLS.append(
     {"name": "shortkey_learn",
-     "description": "Templates learned from code you write/run often. list | forget <id> | promote <fingerprint>.",
+     "description": "Templates learned from repeated code (needs the optional learning hook). list | forget <id> | promote <fingerprint>.",
      "inputSchema": {"type": "object", "properties": {
          "action": {"type": "string", "enum": ["list", "forget", "promote"]},
          "id": {"type": "string"}}, "required": ["action"]},
@@ -1054,13 +1054,13 @@ def handle(msg):
 
 def main():
     log(f"v{VERSION} ready; {len(load_templates())} templates")
-    for line in sys.stdin:
+    for line in sys.stdin.buffer:        # bytes: MCP is UTF-8, the Windows default is not
         line = line.strip()
         if not line:
             continue
         try:
             msg = json.loads(line)
-        except json.JSONDecodeError:
+        except ValueError:               # bad JSON or bad UTF-8
             send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
             continue
         for m in (msg if isinstance(msg, list) else [msg]):

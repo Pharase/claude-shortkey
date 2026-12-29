@@ -20,12 +20,11 @@ Writing code costs output tokens. For common scripts, let the shortkey tools do 
    - Otherwise write the code yourself. If the task is likely to come back, save it with
      `shortkey_save` (JSON header with 5-8 tags, a line `---`, then code with `{{var}}` placeholders;
      use `{{var|q}}` for string literals, `"type": "int"` for numbers).
-   - Code you write or run often is also learned automatically. Check with `shortkey_learn list`.
 
 Converting or recognizing code
 - "Convert this to Go", or "what made this file": call `shortkey_trace` with `path` (or `code`) and `to_lang`,
   then make the call it returns. Or, when you know the template, `shortkey_run` with `to_lang`.
-- If the hook notes that a file you wrote matches a template, use `shortkey_run` for that task from then on.
+- If a note says that a file you wrote matches a template, use `shortkey_run` for that task from then on.
 
 Rules
 - Learned (`auto-*`) templates and universal skeletons have `VARS:` / `BODY:` comments: change only what they list.

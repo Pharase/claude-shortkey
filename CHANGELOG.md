@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The plugin no longer installs a hook.** Auto-learning is now optional: to keep it, add the hook to your own
+  settings (README, Auto-learning). Templates already learned keep working.
+- Fixed on Windows: learned templates and incoming tool calls now always use UTF-8. Learned templates with
+  non-ASCII text could not be loaded, and non-English values were garbled.
+- The core tests also run on Windows in CI.
+- Test credentials are now obvious placeholders.
 - **Google Apps Script (`gas-`), language 20.** 12 templates plus a universal skeleton: `http-get`
   (UrlFetchApp), `http-server` (web app `doGet`/`doPost`), `csv-summary` (CSV in Drive), `find-files` (Drive),
   `sheet-summary`, `sheet-append`, `gmail-search`, `mail-merge` (dry run by default), `calendar-events`,

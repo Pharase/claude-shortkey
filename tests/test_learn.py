@@ -62,7 +62,7 @@ class LearnTest(unittest.TestCase):
     def write_event(self, rel, code):
         f = self.work / rel
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(code)
+        f.write_text(code, encoding="utf-8")
         return self.hook({"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(self.work)})
 
     def templates(self):
@@ -70,7 +70,7 @@ class LearnTest(unittest.TestCase):
         return sorted(d.glob("auto-*.tpl")) if d.exists() else []
 
     def meta(self, i=0):
-        head, body = self.templates()[i].read_text().split("\n---\n", 1)
+        head, body = self.templates()[i].read_text(encoding="utf-8").split("\n---\n", 1)
         return json.loads(head), body
 
     # ------------------------------------------------------------ learning
@@ -116,6 +116,20 @@ class LearnTest(unittest.TestCase):
         for d in "efg":
             self.write_event(f"{d}/count_hits.py", script("e.log", "X"))
         self.assertEqual(self.templates(), [])
+
+    def test_learned_template_keeps_non_ascii_text(self):
+        for d in "abc":
+            self.write_event(f"{d}/count_hits.py", script(word="สวัสดี é"))
+        self.assertIn("สวัสดี é".encode("utf-8"), self.templates()[0].read_bytes())
+
+    def test_server_reads_utf8_and_survives_bad_bytes(self):
+        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "shortkey_trace", "arguments": {"code": "x", "lang": "สวัสดี"}}}
+        p = subprocess.run([sys.executable, str(ROOT / "server" / "shortkey.py")], env=self.env, timeout=60,
+                           input=b"\xff\n" + json.dumps(call, ensure_ascii=False).encode("utf-8"), capture_output=True)
+        bad, good = map(json.loads, p.stdout.splitlines())
+        self.assertEqual(bad["error"]["code"], -32700)
+        self.assertIn("สวัสดี", good["result"]["content"][0]["text"])
 
     def test_edit_run_loop_on_one_file_is_one_occasion(self):
         for i in range(6):   # Claude writes, edits and runs the same file in one session
@@ -186,10 +200,10 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
     # ------------------------------------------------------------ noise & secrets
     def test_never_learns_secrets(self):
         bodies = [
-            'import urllib.request\nAPI_KEY = "sk-abc123def456ghi789jkl012mno345"\nURL = "https://x.io"\nprint(1)\nprint(2)\n',
-            'import requests\nTOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"\nprint(1)\nprint(2)\nprint(3)\n',
-            'import psycopg2\nDB = "postgres://admin:hunter2pass@db.internal:5432/app"\nconn = psycopg2.connect(DB)\nprint(conn)\nprint(1)\n',
-            'import os\npassword = "correct-horse-battery"\nprint(len(password))\nprint(1)\nprint(2)\n',
+            'import urllib.request\nAPI_KEY = "sk-xxxxxxxxxxxxxxxxxxxxxxxx"\nURL = "https://x.io"\nprint(1)\nprint(2)\n',
+            'import requests\nTOKEN = "eyJxxxxxxxxxxxx.eyJxxxxxxxxxxxx.xxxxxxxxxxxx"\nprint(1)\nprint(2)\nprint(3)\n',
+            'import psycopg2\nDB = "postgres://user:YOUR_PASSWORD@localhost:5432/app"\nconn = psycopg2.connect(DB)\nprint(conn)\nprint(1)\n',
+            'import os\npassword = "YOUR_PASSWORD"\nprint(len(password))\nprint(1)\nprint(2)\n',
         ]
         for i, code in enumerate(bodies):
             for d in "abc":
@@ -197,7 +211,7 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
         self.assertEqual(self.templates(), [])
         db = self.home / "learn" / "observed.json"
         text = db.read_text() if db.exists() else ""
-        for needle in ("sk-abc123", "eyJhbGci", "hunter2", "correct-horse"):
+        for needle in ("sk-xxxx", "eyJxxxx", "YOUR_PASSWORD"):
             self.assertNotIn(needle, text)
 
     def test_syntax_invalid_code_is_not_learned(self):
