@@ -311,6 +311,11 @@ def _pick(step):
     return ([found] + list(step[1:]), None) if found else (None, choices[0])
 
 
+def _exe(argv):
+    """argv with the full program path. Windows searches System32 before PATH, so plain "bash" starts WSL, not Git Bash."""
+    return [shutil.which(argv[0]) or argv[0]] + argv[1:]
+
+
 def _fill(argv, tpl, path, extra=None):
     final = tpl.get("_final", {})
     out = []
@@ -395,7 +400,7 @@ def prepare(tpl, path, code=None, timeout=RUN_TIMEOUT, cwd=None):
         tmp_final[0].mkdir(parents=True, exist_ok=True)
     for cmd in p["build"]:
         try:
-            r = subprocess.run(cmd, cwd=str(cwd or path.parent), capture_output=True, text=True,
+            r = subprocess.run(_exe(cmd), cwd=str(cwd or path.parent), capture_output=True, text=True,
                                timeout=timeout, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return None, f"timeout after {timeout}s (build step)"
@@ -553,7 +558,7 @@ def t_run(args):
         msg.append(note)
         return "\n".join(msg)
     try:
-        p = subprocess.run(cmd + extra, cwd=str(cwd), capture_output=True, text=True,
+        p = subprocess.run(_exe(cmd + extra), cwd=str(cwd), capture_output=True, text=True,
                            timeout=timeout, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired as e:
         out_s = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")

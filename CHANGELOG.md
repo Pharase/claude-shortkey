@@ -6,6 +6,7 @@
   settings (README, Auto-learning). Templates already learned keep working.
 - Fixed on Windows: learned templates and incoming tool calls now always use UTF-8. Learned templates with
   non-ASCII text could not be loaded, and non-English values were garbled.
+- Fixed on Windows: Bash templates use the `bash` on PATH (e.g. Git Bash) instead of always starting WSL.
 - The core tests also run on Windows in CI.
 - Test credentials are now obvious placeholders.
 - **Google Apps Script (`gas-`), language 20.** 12 templates plus a universal skeleton: `http-get`

@@ -288,8 +288,9 @@ def syntax_ok(code, lang):
     if lang == "bash":
         import shutil
         import subprocess
-        if shutil.which("bash"):
-            return subprocess.run(["bash", "-n"], input=code, text=True, capture_output=True).returncode == 0
+        bash = shutil.which("bash")          # full path: plain "bash" can start WSL on Windows
+        if bash:
+            return subprocess.run([bash, "-n"], input=code, text=True, capture_output=True).returncode == 0
         return True
     pairs, stack = {")": "(", "]": "[", "}": "{"}, []
     for ch in mask(code, lang):

@@ -237,7 +237,7 @@ class TemplateLibraryTest(unittest.TestCase):
                          "bash": ["bash", "-n", str(path)],
                          "go": ["gofmt", "-e", str(path)]}.get(t["lang"])
                 if check and shutil.which(check[0]):
-                    r = subprocess.run(check, capture_output=True, text=True)
+                    r = subprocess.run([shutil.which(check[0])] + check[1:], capture_output=True, text=True)
                     self.assertEqual(r.returncode, 0, f"{tid}: {r.stderr}")
         finally:
             shutil.rmtree(tmp)
