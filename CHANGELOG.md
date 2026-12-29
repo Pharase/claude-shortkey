@@ -6,6 +6,7 @@
   settings (README, Auto-learning). Templates already learned keep working.
 - Fixed on Windows: learned templates and incoming tool calls now always use UTF-8. Learned templates with
   non-ASCII text could not be loaded, and non-English values were garbled.
+  To repair an old one, run `shortkey_learn promote <fingerprint>` (`shortkey_learn list` shows the fingerprint).
 - Fixed on Windows: Bash templates use the `bash` on PATH (e.g. Git Bash) instead of always starting WSL.
 - The core tests also run on Windows in CI.
 - Test credentials are now obvious placeholders.
