@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **The plugin no longer installs a hook.** Auto-learning is now optional: to keep it, add the hook to your own
   settings (README, Auto-learning). Templates already learned keep working.
