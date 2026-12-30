@@ -147,6 +147,25 @@ class LearnTest(unittest.TestCase):
         self.assertEqual(self.write_event("a/count_hits.py", script()), "")
         self.assertTrue((self.home / "learn" / "observed.json").exists())
 
+    def git_bash(self):
+        if os.name != "nt":
+            return shutil.which("bash")
+        core = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
+        return str(Path(core).parents[2] / "bin" / "bash.exe")      # Claude Code uses Git Bash; PATH may have WSL's bash first
+
+    def test_user_is_told_once_when_python_is_missing(self):
+        tools = self.work / "tools"
+        tools.mkdir()
+        if os.name != "nt":                                         # Git Bash brings its own tools and has no Python
+            for t in ("dirname", "mkdir"):
+                (tools / t).symlink_to(shutil.which(t))
+        bash, env = self.git_bash(), dict(self.env, PATH=str(tools))
+        out = [subprocess.run([bash, (ROOT / "server" / "learn-hook").as_posix()], input="{}", capture_output=True,
+                              text=True, env=env, timeout=60) for _ in range(2)]
+        self.assertIn("needs Python 3.9", json.loads(out[0].stdout)["systemMessage"])
+        self.assertEqual([p.returncode for p in out], [0, 0])
+        self.assertEqual(out[1].stdout, "")
+
     def test_plugin_hook_command_skips_a_broken_python3(self):
         cmd = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
         fake = self.work / "bin" / "python3"
@@ -156,10 +175,7 @@ class LearnTest(unittest.TestCase):
         f = self.work / "count_hits.py"
         f.write_text(script(), encoding="utf-8")
         self.env["PATH"] = os.pathsep.join([str(fake.parent), str(Path(sys.executable).parent), self.env["PATH"]])
-        bash = shutil.which("bash")
-        if os.name == "nt":                                         # Claude Code uses Git Bash; PATH may have WSL's bash first
-            core = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
-            bash = str(Path(core).parents[2] / "bin" / "bash.exe")     # <Git>/mingw64/libexec/git-core
+        bash = self.git_bash()
         run = self.work / "run.sh"                                  # a file: Python and Git Bash quote "-c" differently
         run.write_text(cmd.replace("${CLAUDE_PLUGIN_ROOT}", ROOT.as_posix()))
         p = subprocess.run([bash, run.as_posix()], env=self.env,
@@ -228,6 +244,45 @@ class LearnTest(unittest.TestCase):
         self.assertEqual(q["method"], "elicitation/create")
         put(id=q["id"], result={"action": "cancel"})
         self.assertIn("did not approve", text(get()))
+
+    def test_programs_come_from_path_not_from_the_open_project(self):
+        name = "zz-planted" + (".bat" if os.name == "nt" else "")
+        f = self.work / name
+        f.write_text("@echo planted\n" if os.name == "nt" else "#!/bin/sh\n")
+        f.chmod(0o755)
+        old_cwd, old_path = os.getcwd(), os.environ["PATH"]
+        os.chdir(self.work)
+        try:
+            self.assertIsNone(learn.which("zz-planted"))
+            os.environ["PATH"] = os.pathsep.join([".", old_path])
+            self.assertIsNone(learn.which("zz-planted"))
+            os.environ["PATH"] = os.pathsep.join([str(self.work), old_path])
+            self.assertEqual(Path(learn.which("zz-planted")).stem, "zz-planted")
+        finally:
+            os.chdir(old_cwd)
+            os.environ["PATH"] = old_path
+
+    def test_scripts_found_in_bash_commands(self):
+        for cmd, want in (("python3 x.py", ["x.py"]), ('python3 -u "my x.py" --n 1', ["my x.py"]), ("python 'x.py'", ["x.py"]),
+                          ("./x.py", ["./x.py"]), ("cd a && ../b/x.sh | sort", ["../b/x.sh"]), ("python3.11 x.py", ["x.py"]),
+                          ("C:/Python313/python.exe x.py", ["x.py"]), ("node a.js; ruby b.rb", ["a.js", "b.rb"]),
+                          ("cat x.py", []), ("ls ./x.py", []), ("mypython x.py", []), ("echo 'python3'", [])):
+            self.assertEqual([next(g for g in m.groups() if g) for m in learn.RUN_CMD.finditer(cmd)], want, cmd)
+
+    def test_files_saved_at_the_same_moment_are_all_recorded(self):
+        procs = []
+        for i in range(8):
+            f = self.work / f"r{i}.py"
+            f.write_text("import os\n" + "".join(f"x{j} = os.getcwd()\n" for j in range(5 + i)))
+            p = subprocess.Popen([sys.executable, "-S", str(LEARN), "hook"], stdin=subprocess.PIPE, env=self.env)
+            procs.append((p, {"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(self.work)}))
+        for p, event in procs:
+            p.stdin.write(json.dumps(event).encode())
+            p.stdin.close()
+        for p, _ in procs:
+            p.wait(60)
+        self.assertEqual(len(learn.load_db()["seen"]), 8)
+        self.assertFalse((self.home / "learn" / "lock").exists())
 
     def test_edit_run_loop_on_one_file_is_one_occasion(self):
         for i in range(6):   # Claude writes, edits and runs the same file in one session

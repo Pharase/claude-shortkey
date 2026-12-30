@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.2
+
+- **Security, Windows:** programs such as `php` or `bash` are now looked up only in the PATH folders. Before, a program with
+  that name in the open project was started instead, so an untrusted project could run its own code.
+- Learning also sees scripts run as `python3 "my x.py"`, `./x.py`, `python3.11 x.py` or with a full interpreter path.
+- Files saved at the same moment are all recorded.
+- If Python is missing, Claude Code tells you once what to install, instead of the plugin failing silently.
+- `SHORTKEY_DEBUG=1` shows the hook's messages again.
+- Benchmarks: the script works on Windows, the table says where each side was measured, and the note about ABL is corrected.
+
 ## 0.6.1
 
 - **You approve learned templates before they run.** The first use shows the full code and asks you, before any file is written, in Claude Code's own

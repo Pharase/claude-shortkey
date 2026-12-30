@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -39,6 +39,9 @@ GEN_URL = os.environ.get("SHORTKEY_API_URL", "") or "http://localhost:11434/v1/c
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import indexer  # noqa: E402
 import learn  # noqa: E402
+
+# Windows: programs we start do not look for other programs in the open project first (see learn.which)
+os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
 
 LANG_ALIASES = indexer.LANG_ALIASES
 # Each runner is a list of steps; each step is a command. "{file}" = source file.
@@ -299,20 +302,20 @@ def _pick(step):
         if force:
             order = sorted(step, key=lambda alt: alt[0] != force)
         for alt in order:
-            if shutil.which(alt[0]):
+            if learn.which(alt[0]):
                 return list(alt), None
         return None, " or ".join(alt[0] for alt in step)
     prog = step[0]
     if prog.startswith("{"):
         return list(step), None
     choices = prog.split("|")
-    found = next((c for c in choices if shutil.which(c)), None)
+    found = next((c for c in choices if learn.which(c)), None)
     return ([found] + list(step[1:]), None) if found else (None, choices[0])
 
 
 def _exe(argv):
     """argv with the full program path. Windows searches System32 before PATH, so plain "bash" starts WSL, not Git Bash."""
-    return [shutil.which(argv[0]) or argv[0]] + argv[1:]
+    return [learn.which(argv[0]) or argv[0]] + argv[1:]
 
 
 def _fill(argv, tpl, path, extra=None):
@@ -1047,9 +1050,11 @@ def t_learn(args):
         return learn.list_learned(int(args.get("limit", 10)))
     invalidate_templates()
     if action == "forget":
-        return learn.forget(args.get("id", ""))
+        with learn.locked():
+            return learn.forget(args.get("id", ""))
     if action == "promote":
-        return learn.promote(args.get("id", ""))
+        with learn.locked():
+            return learn.promote(args.get("id", ""))
     raise ValueError("action must be list, forget or promote")
 
 
