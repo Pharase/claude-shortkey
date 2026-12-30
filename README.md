@@ -1,6 +1,6 @@
 # Shortkey Code
 
-`v0.5.0` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
+`v0.5.1` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
