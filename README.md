@@ -1,3 +1,5 @@
+<img src=".claude-plugin/icon.png" alt="Shortkey Code icon" width="96">
+
 # Shortkey Code
 
 `v0.6.4` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
