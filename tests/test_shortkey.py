@@ -57,10 +57,12 @@ class FakeModel(BaseHTTPRequestHandler):
     first makes a mistake, then fixes it when told what was wrong)."""
     script = []
     prompts = []
+    headers_seen = []
 
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["content-length"])))
         FakeModel.prompts.append(req)
+        FakeModel.headers_seen.append(str(self.headers))
         reply = FakeModel.script.pop(0) if FakeModel.script else GOOD
         body = json.dumps({"choices": [{"message": {"content": reply}}]}).encode()
         self.send_response(200)
@@ -85,12 +87,12 @@ class ShortkeyTest(unittest.TestCase):
         cls.httpd = HTTPServer(("127.0.0.1", 0), FakeModel)
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
         env = dict(os.environ, SHORTKEY_HOME=str(cls.tmp / "home"), WORK=str(cls.work),
-                   SHORTKEY_PROVIDER="openai",
+                   SHORTKEY_MODEL="fake", ANTHROPIC_API_KEY="YOUR_API_KEY", SHORTKEY_API_KEY="YOUR_API_KEY",
                    SHORTKEY_API_URL=f"http://127.0.0.1:{cls.httpd.server_port}/v1/chat/completions")
         cls.c = Client(env)
         r = cls.c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                      "clientInfo": {"name": "test", "version": "0"}})
-        assert r["result"]["serverInfo"]["name"] == "skc"
+        assert r["result"]["serverInfo"]["name"] == "shortkey-code"
         cls.c.rpc("notifications/initialized", notify=True)
 
     @classmethod
@@ -199,6 +201,7 @@ class ShortkeyTest(unittest.TestCase):
         self.assertEqual(len(FakeModel.prompts), 2)
         self.assertIn("rejected: the program has a syntax error", FakeModel.prompts[1]["messages"][0]["content"])
         self.assertEqual(FakeModel.prompts[0]["temperature"], 0)
+        self.assertNotIn("YOUR_API_KEY", "".join(FakeModel.headers_seen))     # keys in the environment are never sent
         self.assertIn("gen-hello", text)
         self.assertIn("hello, Nok", self.run_ok("gen-hello", vars={"name": "Nok"}))
 
@@ -231,7 +234,7 @@ class LauncherTest(unittest.TestCase):
             self.assertTrue(os.access(exe, os.X_OK), "server/start must be executable")
         p = subprocess.run([exe], input=b'{"jsonrpc": "2.0", "id": 1, "method": "initialize"}\n', capture_output=True,
                            env=env, timeout=60)
-        self.assertEqual(json.loads(p.stdout)["result"]["serverInfo"]["name"], "skc", p.stderr)
+        self.assertEqual(json.loads(p.stdout)["result"]["serverInfo"]["name"], "shortkey-code", p.stderr)
 
 
 class TemplateLibraryTest(unittest.TestCase):

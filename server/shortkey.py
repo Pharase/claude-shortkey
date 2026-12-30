@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SKC (Shortkey Code): an MCP server that saves Claude output tokens.
+Shortkey Code: an MCP server that saves Claude output tokens.
 
 Instead of Claude writing a whole script, it sends a tiny request
 (task + language), gets back a template id and its variable names,
@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -32,10 +32,9 @@ STATS_FILE = HOME / "stats.json"
 MAX_OUT = int(os.environ.get("SHORTKEY_MAX_OUTPUT", "2000"))
 RUN_TIMEOUT = int(os.environ.get("SHORTKEY_TIMEOUT", "60"))
 
-# Template generation (optional): a cheap/local model writes new templates.
-GEN_PROVIDER = os.environ.get("SHORTKEY_PROVIDER", "anthropic")  # anthropic | openai
-GEN_MODEL = os.environ.get("SHORTKEY_MODEL", "claude-haiku-5-5")
-GEN_URL = os.environ.get("SHORTKEY_API_URL", "")
+# Template generation (optional): a local model writes new templates. No API keys: the plugin never reads one.
+GEN_MODEL = os.environ.get("SHORTKEY_MODEL", "")
+GEN_URL = os.environ.get("SHORTKEY_API_URL", "") or "http://localhost:11434/v1/chat/completions"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import indexer  # noqa: E402
@@ -666,32 +665,20 @@ def validate_generated(raw):
 
 
 def call_model(prompt):
-    if GEN_PROVIDER == "openai":  # any OpenAI-compatible endpoint, e.g. Ollama, LM Studio, OpenRouter
-        url = GEN_URL or "http://localhost:11434/v1/chat/completions"
-        headers = {"content-type": "application/json"}
-        if os.environ.get("SHORTKEY_API_KEY"):
-            headers["authorization"] = "Bearer " + os.environ["SHORTKEY_API_KEY"]
-        body = {"model": GEN_MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": 2000,
-                "temperature": 0}
-    else:
-        key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("SHORTKEY_API_KEY")
-        if not key:
-            raise RuntimeError("template generation is not set up: set ANTHROPIC_API_KEY, or "
-                               "SHORTKEY_PROVIDER=openai for a local model (see README). "
-                               "Or write the code yourself and call shortkey_save.")
-        url = GEN_URL or "https://api.anthropic.com/v1/messages"
-        headers = {"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
-        body = {"model": GEN_MODEL, "max_tokens": 2000, "temperature": 0,
-                "messages": [{"role": "user", "content": prompt}]}
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+    """Ask an OpenAI-compatible endpoint that needs no key, e.g. Ollama or LM Studio."""
+    if not GEN_MODEL:
+        raise RuntimeError("template generation is not set up: set SHORTKEY_MODEL to a local model (see README). "
+                           "Or write the code yourself and call shortkey_save.")
+    body = {"model": GEN_MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": 2000,
+            "temperature": 0}
+    headers = {"content-type": "application/json"}
+    req = urllib.request.Request(GEN_URL, data=json.dumps(body).encode(), headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             resp = json.load(r)
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"model API error {e.code}: {e.read().decode(errors='replace')[:300]}")
-    if GEN_PROVIDER == "openai":
-        return resp["choices"][0]["message"]["content"]
-    return "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
+    return resp["choices"][0]["message"]["content"]
 
 
 def clean_generated(text):
@@ -779,7 +766,7 @@ TOOLS = [
          "required": ["template"]},
      "fn": t_save},
     {"name": "shortkey_generate",
-     "description": "Have a cheap/local model write and save a new template when shortkey_find has no match.",
+     "description": "Have a local model write and save a new template when shortkey_find has no match.",
      "inputSchema": {"type": "object", "properties": {
          "task": {"type": "string"}, "lang": {"type": "string"},
          "save": {"type": "boolean", "default": True}}, "required": ["task", "lang"]},
@@ -1034,7 +1021,7 @@ def handle(msg):
     if method == "initialize":
         result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
                   "capabilities": {"tools": {"listChanged": False}},
-                  "serverInfo": {"name": "skc", "version": VERSION}}
+                  "serverInfo": {"name": "shortkey-code", "version": VERSION}}
     elif method == "ping":
         result = {}
     elif method == "tools/list":

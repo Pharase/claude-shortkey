@@ -1,11 +1,11 @@
-# SKC (Shortkey Code)
+# Shortkey Code
 
-`v0.4.1` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
+`v0.5.0` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
 When Claude writes a script, every line costs output tokens, the most expensive kind.
-With **SKC (Shortkey Code)**, Claude sends only a few words (the task and the language), gets back a
+With **Shortkey Code**, Claude sends only a few words (the task and the language), gets back a
 **template id and its variable names**, then sends **only the variable values**. The plugin fills
 the template, writes the file, runs it, and returns a short, trimmed result.
 
@@ -29,7 +29,7 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 - **Smart search:** BM25 ranking with synonyms, stemming and typo tolerance. When nothing fits, you get the language's universal skeleton instead of a wrong guess.
 - **Fast:** templates and the search index stay in memory, compiled programs are cached by source hash, and JavaScript/TypeScript run on bun or deno when installed.
 - **Works with local models:** Claude Code learns templates; a local model (e.g. Ollama) can reuse the same folder over MCP. Templates carry `VARS:`/`RETURNS:` comments so small models fill in values safely.
-- **Optional extras:** a cheap or local model can write new templates (validated before saving), and a local embedding model can rerank search results.
+- **Optional extras:** a local model can write new templates (validated before saving), and a local embedding model can rerank search results.
 
 ---
 
@@ -41,7 +41,7 @@ Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all w
 
 ```text
 /plugin marketplace add Pharase/claude-shortkey
-/plugin install skc@skc
+/plugin install shortkey-code@skc
 ```
 
 Then restart Claude Code.
@@ -52,7 +52,7 @@ Install the **Claude Code** extension, type the same two commands in its prompt 
 Or open this link to go straight to the install dialog:
 
 ```text
-vscode://anthropic.claude-code/install-plugin?plugin=skc&marketplace=Pharase/claude-shortkey
+vscode://anthropic.claude-code/install-plugin?plugin=shortkey-code&marketplace=Pharase/claude-shortkey
 ```
 
 ### Claude Desktop
@@ -108,7 +108,7 @@ On Windows, use `"command": "python"` (or `"py"`) if `python3` is not found.
 | `shortkey_trace` | `code` or `path`, optional `lang`, `to_lang` | the template it came from, its family, the filled-in values, the same task in other languages, and the exact call to convert it |
 | `shortkey_show` | `id` | the template code (only when the logic must change) |
 | `shortkey_save` | template text | saved to `~/.claude-shortkey/templates/` |
-| `shortkey_generate` | `task`, `lang` | a cheap or local model writes a new template and saves it |
+| `shortkey_generate` | `task`, `lang` | a local model writes a new template and saves it |
 | `shortkey_learn` | `list`, `forget <id>`, or `promote <fingerprint>` | learned templates and candidates |
 | `shortkey_stats` | nothing | runs and estimated tokens saved |
 
@@ -313,10 +313,8 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_RELOAD_SECONDS` | `2` | how often the server checks template folders for changes |
 | `SHORTKEY_BIN_CACHE_MAX` | `200` | compiled builds kept in `bin_cache/` |
 | `SHORTKEY_JS_RUNTIME` | auto | force `bun`, `deno`, `node` or `tsx` |
-| `SHORTKEY_PROVIDER` | `anthropic` | `anthropic` or `openai` (any OpenAI-compatible API) for `shortkey_generate` |
-| `SHORTKEY_MODEL` | `claude-haiku-5-5` | model that writes new templates |
-| `SHORTKEY_API_URL` | provider default | e.g. `http://localhost:11434/v1/chat/completions` |
-| `ANTHROPIC_API_KEY` / `SHORTKEY_API_KEY` | none | key for the generation model |
+| `SHORTKEY_MODEL` | none | local model that writes new templates (`shortkey_generate`) |
+| `SHORTKEY_API_URL` | `http://localhost:11434/v1/chat/completions` | OpenAI-compatible endpoint that needs no key (Ollama, LM Studio) |
 | `SHORTKEY_EMBED_MODEL` | none | turns on embedding rerank, e.g. `nomic-embed-text` |
 | `SHORTKEY_EMBED_URL` | `http://localhost:11434/api/embeddings` | Ollama-style embeddings endpoint |
 
@@ -326,8 +324,10 @@ Templates load from, in order (later ones override earlier ones with the same id
 
 ```bash
 ollama pull qwen2.5-coder:7b
-export SHORTKEY_PROVIDER=openai SHORTKEY_MODEL=qwen2.5-coder:7b
+export SHORTKEY_MODEL=qwen2.5-coder:7b
 ```
+
+Shortkey Code never reads or sends API keys, so generation works only with a model that needs none.
 
 `shortkey_generate` guards small models:
 - temperature 0, and a prompt with a worked example

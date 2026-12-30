@@ -1,18 +1,19 @@
 {
   "name": "skc",
-  "description": "SKC (Shortkey Code): a template-based code runner that cuts Claude's output tokens for common scripts in 20 languages.",
+  "description": "Shortkey Code: a template-based code runner that cuts Claude's output tokens for common scripts in 20 languages.",
   "owner": {
     "name": "Pharase"
   },
   "plugins": [
     {
-      "name": "skc",
-      "displayName": "SKC (Shortkey Code)",
+      "name": "shortkey-code",
+      "displayName": "Shortkey Code",
       "source": "./",
       "description": "Template-based code runner that cuts Claude's output tokens for common scripts."
     }
   ],
   "renames": {
-    "claude-shortkey": "skc"
+    "claude-shortkey": "shortkey-code",
+    "skc": "shortkey-code"
   }
 }
