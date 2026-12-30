@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
 import shortkey  # noqa: E402
 
-HOSTILE = "a'b\"c $d #{e} ~f {g} \\h é ${i} `j`"
+HOSTILE = "😀a'b\"c $d #{e} ~f {g} \\h é ${i} `j`"
 PS_PARSE = ("$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('{path}',[ref]$null,[ref]$e);"
             " if ($e) {{ $e | ForEach-Object {{ $_.Message }}; exit 1 }}")
 

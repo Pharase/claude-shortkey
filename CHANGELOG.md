@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.4
+
+- **Data loss fixed:** `sh-backup-dir` deleted old backups of other folders with a similar name (`app` also removed `app-data-...`).
+- **Server templates listen only on your own computer** (127.0.0.1), not on the whole network. Change the address in the
+  written file if other computers or a container must reach it.
+- **Learned records:** each one now has its own file, so the hook stays fast as they grow. Existing records are moved over;
+  nothing is deleted. A damaged file is set aside as `*.damaged` instead of being overwritten.
+- The same code in files with other names makes one learned template, not several, and `forget` removes all of them.
+  Seeing unchanged code again no longer asks for approval again (existing learned templates may ask once more).
+- Shell scripts with secrets without quotes (`PASSWORD=...`, `curl -u user:...`) are no longer stored.
+- `shortkey_run` does not replace an existing `out` file unless `overwrite` is true or the file is that template's own output.
+- A timeout also stops programs started by the program (`go run`, `npx`), so the server no longer hangs on Windows.
+- Emoji in values work in Python, Go, Ruby, C, C++ and R templates.
+- Usage numbers are right with several Claude windows open.
+- Windows: Bash scripts with Thai or other non-Windows text are learned; scripts run with the PowerShell tool are seen;
+  written files use Unix line endings; the backup template works when Claude Code was started from Git Bash.
+- Tracing a very large file is faster.
+
 ## 0.6.3
 
 - Two programs that approve different learned templates at the same moment no longer lose one of the approvals.

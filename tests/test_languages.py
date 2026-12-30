@@ -132,19 +132,19 @@ class LanguageTemplates(unittest.TestCase):
         for i, cmd in enumerate(steps):
             last = i == len(steps) - 1
             if not last:
-                p = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=300)
+                p = subprocess.run(shortkey._exe(cmd), cwd=work, capture_output=True, text=True, timeout=300)
                 if p.returncode:
                     return False, "build: " + (p.stdout + p.stderr)[-1200:]
                 continue
             if not server:
-                p = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=300,
+                p = subprocess.run(shortkey._exe(cmd), cwd=work, capture_output=True, text=True, timeout=300,
                                    stdin=subprocess.DEVNULL)
                 if p.returncode:
                     return False, f"exit {p.returncode}: " + (p.stdout + p.stderr)[-1200:]
                 if not p.stdout.strip():
                     return False, "no output"
                 return True, ""
-            proc = subprocess.Popen(cmd, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            proc = subprocess.Popen(shortkey._exe(cmd), cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             try:
                 deadline = time.time() + 120
                 while time.time() < deadline:

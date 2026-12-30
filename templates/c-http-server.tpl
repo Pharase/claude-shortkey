@@ -50,7 +50,7 @@ int main(void) {
     snprintf(resource, sizeof resource, "/%s", {{resource|q}});
     int srv = socket(AF_INET, SOCK_STREAM, 0), one = 1;
     setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((unsigned short)port), .sin_addr.s_addr = INADDR_ANY};
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((unsigned short)port), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     if (bind(srv, (struct sockaddr *)&a, sizeof a) || listen(srv, 16)) { perror("bind/listen"); return 1; }
     printf("listening on http://localhost:%d (GET /health, GET/POST %s)\n", port, resource);
     fflush(stdout);

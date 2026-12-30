@@ -31,6 +31,7 @@ esac
 tar ${EXCLUDE[@]+"${EXCLUDE[@]}"} -czf "$OUT" -C "$PARENT" "$NAME"
 echo "created $OUT ($(du -h "$OUT" | cut -f1))"
 
-ls -1t "$DEST"/"$NAME"-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do
+# only this folder's own backups: "app" must not match "app-data-..."
+ls -1t "$DEST"/"$NAME"-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do
   rm -f -- "$old" && echo "removed old $old"
 done

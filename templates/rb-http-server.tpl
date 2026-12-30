@@ -29,7 +29,7 @@ require "socket"
 require "json"
 store = []
 resource = "/" + {{resource|q}}
-server = TCPServer.new({{port}})
+server = TCPServer.new("127.0.0.1", {{port}})
 puts "listening on http://localhost:#{ {{port}} } (GET /health, GET/POST #{resource})"
 loop do
   client = server.accept

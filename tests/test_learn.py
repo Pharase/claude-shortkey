@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import timeit
 import unittest
 from pathlib import Path
 
@@ -113,7 +114,7 @@ class LearnTest(unittest.TestCase):
         self.write_event("d/count_hits.py", script("d.log", "FATAL"))
         meta2, _ = self.meta()
         self.assertEqual(meta2["vars"]["word"]["default"], "FATAL")
-        self.assertEqual(meta2["learned_from"], 4)
+        self.assertIn("seen 4x", shortkey.t_learn({"action": "list"}))
 
         # forget removes it and stops future learning of this shape
         self.assertIn("forgot", shortkey.t_learn({"action": "forget", "id": meta["id"]}))
@@ -121,6 +122,55 @@ class LearnTest(unittest.TestCase):
         for d in "efg":
             self.write_event(f"{d}/count_hits.py", script("e.log", "X"))
         self.assertEqual(self.templates(), [])
+
+    def test_one_template_per_shape_and_forget_removes_all_of_it(self):
+        ids = {learn.observe(self.work / f"n{i}.py", script(), "python", now=1e9 + i * 9999) for i in range(6)} - {None}
+        self.assertEqual(len(ids), 1)                    # other file names do not make more templates
+        tid = ids.pop()
+        first = self.templates()[0].read_bytes()
+        import shortkey
+        learn.observe(self.work / "n9.py", script(), "python", now=2e9)
+        self.assertEqual(self.templates()[0].read_bytes(), first)      # same code again: no new approval
+        # left over from before 0.6.4: a second template for the same shape
+        (self.home / "templates" / f"auto-other-{tid[-6:]}.tpl").write_bytes(first)
+        self.assertIn("forgot", learn.forget(f"auto-other-{tid[-6:]}"))
+        self.assertEqual(self.templates(), [])
+        self.assertEqual(learn.load_records(), {})
+        self.assertIsNone(learn.observe(self.work / "n1.py", script(), "python"))
+        self.assertIn("nothing learned", learn.forget("../../x"))
+
+    def test_records_of_older_versions_are_kept(self):
+        learn.observe(self.work / "a.py", script(), "python")
+        fp, e = next(iter(learn.load_records().items()))
+        old = self.home / "learn" / "observed.json"
+        shutil.rmtree(self.home / "learn" / "seen")
+        old.write_text(json.dumps({"seen": {fp: e}, "ignored": ["f" * 16]}))
+        self.assertEqual(learn.load_records(), {fp: e})
+        self.assertFalse(old.exists())
+        self.assertEqual(json.loads((self.home / "learn" / "ignored.json").read_text()), ["f" * 16])
+
+    def test_damaged_or_locked_files_are_not_overwritten(self):
+        f = self.home / "approved.json"
+        f.write_text('{"a": ')
+        self.assertEqual(learn.read_json(f, {}), {})
+        self.assertEqual((self.home / "approved.json.damaged").read_text(), '{"a": ')
+        f.mkdir()                                        # exists but cannot be read
+        with self.assertRaises(OSError):
+            learn.read_json(f, {})
+
+    @unittest.skipUnless(learn.which("bash"), "needs bash")
+    def test_bash_syntax_check_takes_any_language(self):
+        self.assertTrue(learn.syntax_ok("if true; then\n  echo 'สวัสดี'\nfi\n", "bash"))
+        self.assertFalse(learn.syntax_ok("if true; then\n  echo 'สวัสดี'\n", "bash"))
+
+    def test_secrets_without_quotes_in_shell_scripts(self):
+        def secret(code):
+            return learn.looks_secret(code, *learn.split_literals(code, "bash"), "bash")
+        for code in ("export DB_PASSWORD=YOUR_PASSWORD", "API_KEY=YOUR_API_KEY", "x --token=YOUR_TOKEN",
+                     "curl -u admin:YOUR_PASSWORD http://x", "curl -H 'X-Api-Key: YOUR_API_KEY' http://x"):
+            self.assertTrue(secret(code), code)
+        for code in ("PASSWORD=$1", "TOKEN_FILE=/run/token", "docker run -u 1000:1000 x", "sort -u a:b"):
+            self.assertFalse(secret(code), code)
 
     def test_learned_template_keeps_non_ascii_text(self):
         for d in "abc":
@@ -143,9 +193,9 @@ class LearnTest(unittest.TestCase):
         self.env["SHORTKEY_LEARN"] = "1"
         msg = json.loads(self.write_event("a/count_hits.py", script()))["systemMessage"]
         self.assertIn("SHORTKEY_LEARN=0", msg)
-        self.assertFalse((self.home / "learn" / "observed.json").exists())
+        self.assertEqual(learn.load_records(), {})
         self.assertEqual(self.write_event("a/count_hits.py", script()), "")
-        self.assertTrue((self.home / "learn" / "observed.json").exists())
+        self.assertEqual(len(learn.load_records()), 1)
 
     def git_bash(self):
         if os.name != "nt":
@@ -281,7 +331,7 @@ class LearnTest(unittest.TestCase):
             p.stdin.close()
         for p, _ in procs:
             p.wait(60)
-        self.assertEqual(len(learn.load_db()["seen"]), 8)
+        self.assertEqual(len(learn.load_records()), 8)
 
     def test_lock_is_free_again_after_a_crash(self):
         code = "import learn, time\nwith learn.locked():\n    print('held', flush=True)\n    time.sleep(60)"
@@ -338,12 +388,9 @@ class LearnTest(unittest.TestCase):
         self.assertEqual(learn.fingerprint(php1, "php"), learn.fingerprint(php2, "php"))
 
     def test_fingerprint_is_fast(self):
-        code = script() * 15     # ~200 lines
-        t0 = time.perf_counter()
-        for _ in range(20):
-            learn.fingerprint(code, "python")
-        per_call_ms = (time.perf_counter() - t0) / 20 * 1000
-        self.assertLess(per_call_ms, 5.0)
+        def best(copies):        # compared with itself: milliseconds depend on how busy the computer is
+            return min(timeit.repeat(lambda: learn.fingerprint(script() * copies, "python"), number=1, repeat=10))
+        self.assertLess(best(60) / best(15), 10)      # 4x the code: about 4x the time, not 16x
 
     # ------------------------------------------------------------ parameterization
     def test_paths_urls_flags_and_ports_become_vars_even_when_constant(self):
@@ -391,8 +438,7 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
             for d in "abc":
                 self.write_event(f"{d}/s{i}.py", code)
         self.assertEqual(self.templates(), [])
-        db = self.home / "learn" / "observed.json"
-        text = db.read_text() if db.exists() else ""
+        text = json.dumps(learn.load_records())
         for needle in ("sk-xxxx", "eyJxxxx", "YOUR_PASSWORD"):
             self.assertNotIn(needle, text)
 
@@ -413,7 +459,7 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
             (self.work / "x.py").symlink_to(real / "x.py")
         except OSError:
             self.skipTest("no permission to create links")
-        self.hook({"tool_name": "Bash", "tool_input": {"command": "python3 x.py"}, "cwd": str(self.work)})
+        self.hook({"tool_name": "PowerShell", "tool_input": {"command": "python3 x.py"}, "cwd": str(self.work)})
         self.assertEqual(learn.list_learned(), "nothing observed yet")
 
     def test_syntax_invalid_code_is_not_learned(self):

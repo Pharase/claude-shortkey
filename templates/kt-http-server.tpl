@@ -40,7 +40,7 @@ fun send(ex: HttpExchange, code: Int, body: String) {
     ex.responseBody.use { it.write(b) }
 }
 
-val server = HttpServer.create(InetSocketAddress(port), 0)
+val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
 server.createContext("/health") { send(it, 200, """{"ok":true}""") }
 server.createContext(resource) { ex ->
     when (ex.requestMethod) {

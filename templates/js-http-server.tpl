@@ -39,4 +39,4 @@ http.createServer((req, res) => {
     return;
   }
   send(res, 405, { error: "method not allowed" });
-}).listen(PORT, () => console.log(`listening on http://localhost:${PORT} (GET /health, GET/POST ${RESOURCE})`));
+}).listen(PORT, "127.0.0.1", () => console.log(`listening on http://localhost:${PORT} (GET /health, GET/POST ${RESOURCE})`));

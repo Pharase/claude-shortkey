@@ -44,8 +44,12 @@ def _home():
     return Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
 
 
-def _learn_file():
-    return _home() / "learn" / "observed.json"
+def _seen_dir():
+    return _home() / "learn" / "seen"        # one small file per record, so an edit never rewrites the others
+
+
+def _ignored_file():
+    return _home() / "learn" / "ignored.json"
 
 
 def _fp_index_file():
@@ -111,6 +115,13 @@ SECRET_PATTERNS = re.compile(
 SECRET_ASSIGN = re.compile(
     r"(?i)\b(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|auth[_-]?token"
     r"|client[_-]?secret|session[_-]?id|credential)s?\b[\"']?\s*(?:[:=]|=>|<-)\s*[\"'][^\"'\s]{6,}[\"']")
+
+
+# Shell scripts write secrets without quotes: DB_PASSWORD=..., --token=..., curl -u user:pass, X-Api-Key: ...
+SECRET_SHELL = re.compile(
+    r"(?i)(?:(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)s?(?:=|\s*:\s+)"
+    r"(?![/~.$])[^\s\"'$`;&|<>()]{6,}"
+    r"|\s(?:-u|--user)[\s=]*[\"']?(?!\d+:\d+\b)[^\s\"':$]+:[^\s\"'$]{3,})")
 
 
 def which(name):
@@ -274,8 +285,10 @@ def fingerprint(code, lang):
 
 # ---------------------------------------------------------------- quality gates
 
-def looks_secret(code, pieces, lits):
+def looks_secret(code, pieces, lits, lang=""):
     if SECRET_PATTERNS.search(code) or SECRET_ASSIGN.search(code):
+        return True
+    if lang in ("bash", "powershell") and SECRET_SHELL.search(code):
         return True
     for i, lit in enumerate(lits):
         if lit["kind"] != "str":
@@ -305,7 +318,7 @@ def syntax_ok(code, lang):
         import subprocess
         bash = which("bash")                 # full path: plain "bash" can start WSL on Windows
         if bash:
-            return subprocess.run([bash, "-n"], input=code, text=True, capture_output=True).returncode == 0
+            return subprocess.run([bash, "-n"], input=code.encode("utf-8"), capture_output=True).returncode == 0
         return True
     pairs, stack = {")": "(", "]": "[", "}": "{"}, []
     for ch in mask(code, lang):
@@ -319,14 +332,20 @@ def syntax_ok(code, lang):
 
 # ---------------------------------------------------------------- storage
 
-def _read_json(path, default):
+def read_json(path, default):
+    """The saved data, or `default` if there is none yet. A damaged file is set aside, never overwritten;
+    one that cannot be opened raises, so the caller does not save over it."""
     try:
         return json.loads(path.read_text())
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return default
+    except ValueError:
+        os.replace(path, path.with_name(path.name + ".damaged"))
+        log("damaged file set aside:", path)
         return default
 
 
-def _write_json(path, data):
+def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".tmp{os.getpid()}")
     tmp.write_text(json.dumps(data))
@@ -365,19 +384,39 @@ def locked(wait=5.0):
         os.close(fd)                                       # also frees the lock
 
 
-def load_db():
-    return _read_json(_learn_file(), {"seen": {}, "ignored": []})
+def _import_old_records():
+    """Before 0.6.4 all records were in one file. Safe to stop halfway: the old file goes last."""
+    old = _home() / "learn" / "observed.json"
+    db = read_json(old, None) if old.exists() else None
+    if not db:
+        return
+    for e in db["seen"].values():
+        if read_json(_seen_dir() / f"{e['fp']}.json", {}).get("last", -1) < e.get("last", 0):
+            save_record(e)
+    write_json(_ignored_file(), sorted(set(db["ignored"]) | set(read_json(_ignored_file(), []))))
+    old.unlink()
 
 
-def save_db(db):
-    _write_json(_learn_file(), db)
+def load_record(fp):
+    _import_old_records()
+    return read_json(_seen_dir() / f"{fp}.json", None)
+
+
+def save_record(e):
+    write_json(_seen_dir() / f"{e['fp']}.json", e)
+
+
+def load_records():
+    """All records by fingerprint."""
+    _import_old_records()
+    return {f.stem: e for f in _seen_dir().glob("*.json") for e in [read_json(f, None)] if e}
 
 
 def record_handwritten(tid):
     f = _handwritten_file()
-    data = _read_json(f, {})
+    data = read_json(f, {})
     data[tid] = data.get(tid, 0) + 1
-    _write_json(f, data)
+    write_json(f, data)
 
 
 # ---------------------------------------------------------------- template fingerprint index (O(1) match)
@@ -432,12 +471,12 @@ def build_fp_index():
                     slots.append([j, name, t["vars"][name].get("type", "str")])
         table[fingerprint(code, t["lang"])] = {"id": tid, "slots": slots}
     data = {"sig": _dirs_sig(), "map": table}
-    _write_json(_fp_index_file(), data)
+    write_json(_fp_index_file(), data)
     return data
 
 
 def load_fp_index():
-    data = _read_json(_fp_index_file(), None)
+    data = read_json(_fp_index_file(), None)
     if not data or data.get("sig") != _dirs_sig():
         data = build_fp_index()
     return data["map"]
@@ -524,7 +563,7 @@ STOP_TAGS = set("the and for with from into this that file script main test tmp 
 
 
 def make_tags_desc(entry, code, values):
-    lang, name, n = entry["lang"], entry["name"], len(entry.get("occasions", [])) or entry["count"]
+    lang, name = entry["lang"], entry["name"]
     words = [w for w in re.split(r"[^a-z0-9]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower())
              if len(w) > 2 and not w.isdigit()]
     verbs = []
@@ -561,7 +600,7 @@ def make_tags_desc(entry, code, values):
         first_comment = m.group(1) if m else None
     what = first_comment or " ".join(words).capitalize() or "Script"
     extra = ", ".join(dict.fromkeys(verbs[:4] + fmts[:2]))
-    desc = f"{what}" + (f" ({extra})" if extra else "") + f" — learned from {name}, seen {n}x"
+    desc = f"{what}" + (f" ({extra})" if extra else "") + f" — learned from {name}"      # no counter: a changed text asks for approval again
     return tags, desc[:200]
 
 
@@ -604,7 +643,7 @@ def build_template(entry):
     body.append(pieces[-1])
     code = "".join(body)
     stem = re.sub(r"[^a-z0-9]+", "-", entry["name"].lower()).strip("-")[:30] or "script"
-    tid = f"auto-{stem}-{entry['fp'][:6]}"
+    tid = entry.get("template") or f"auto-{stem}-{entry['fp'][:6]}"      # one name, also when the file name changes
     tags, desc = make_tags_desc(entry, code, latest)
     # VARS / RETURNS header: tells a small local model exactly what it may change.
     var_doc = "; ".join(f"{n} ({s.get('type', 'str')}, {s['desc']}) = {json.dumps(s['default'])}"
@@ -620,7 +659,7 @@ def build_template(entry):
         at += 1
     code = "\n".join(lines[:at] + header_lines + lines[at:])
     header = {"id": tid, "lang": lang, "family": tid, "desc": desc, "tags": tags, "auto": True,
-              "learned_from": len(entry.get("occasions", [])) or entry["count"], "vars": vars_}
+              "vars": vars_}
     if lang == "appsscript":   # runs only on Google's servers: never checked here, and it needs a function to run
         header["untested"] = True
         fn = next((m.group(1) for m in re.finditer(r"^function\s+([A-Za-z_$][\w$]*)\s*\(", code, re.M)
@@ -663,23 +702,22 @@ def observe(path, code, lang=None, now=None, parsed=None):
     if len(code) > MAX_CHARS or sum(1 for line in code.splitlines() if line.strip()) < 5:
         return None
     pieces, lits = parsed or split_literals(code, lang)
-    if looks_secret(code, pieces, lits):
+    if looks_secret(code, pieces, lits, lang):
         log("skip (looks like it holds a secret):", p)
         return None
     fp = fingerprint(code, lang)
     now = now or time.time()
-    db = load_db()
-    if fp in db["ignored"]:
+    e = load_record(fp)
+    if fp in read_json(_ignored_file(), []):
         return None
-    e = db["seen"].get(fp)
     values = [lit["value"] for lit in lits]
     if e is None or len(e["kinds"]) != len(lits):
-        e = db["seen"][fp] = {"fp": fp, "lang": lang, "name": Path(p).stem, "count": 0, "variants": [],
-                              "occasions": [], "first": now}
+        e = {"fp": fp, "lang": lang, "name": Path(p).stem, "count": 0, "variants": [],
+             "occasions": [], "first": now}
     e["count"] += 1
     e["last"] = now
     e.update(pieces=pieces, texts=[x["text"] for x in lits], kinds=[x["kind"] for x in lits],
-             usable=[x["usable"] for x in lits], name=Path(p).stem)
+             usable=[x["usable"] for x in lits])
     occ = e.setdefault("occasions", [])
     recent = next((o for o in occ if o[0] == p and now - o[1] < _window()), None)
     if recent:
@@ -691,17 +729,17 @@ def observe(path, code, lang=None, now=None, parsed=None):
         e["variants"].remove(values)
     e["variants"] = (e["variants"] + [values])[-MAX_VARIANTS:]
     tid = write_template(e) if len(occ) >= _min_seen() else None
-    save_db(db)
+    save_record(e)
     return tid
 
 
 # ---------------------------------------------------------------- hook input
 
-# A script run in a Bash command: `python3 -u "my x.py"`, `/usr/bin/python3.11 x.py`, `./x.py`
+# A script run in a shell command: `python3 -u "my x.py"`, `/usr/bin/python3.11 x.py`, `./x.py`
 _FILE = r"""(?:"([^"]+\.\w+)"|'([^']+\.\w+)'|([^\s;&|<>"']+\.\w+))"""
 RUN_CMD = re.compile(r"""(?:^|[;&|]\s*|\s)(?:[^\s;&|"']*[/\\])?(?:python(?:3(?:\.\d+)?)?|py|node|bun|deno\s+run(?:\s+-A)?|tsx"""
                      r"|bash|sh|zsh|ruby|php|Rscript|lua(?:5\.\d)?|pwsh|kotlin|dart(?:\s+run)?|go\s+run|java)(?:\.exe)?"
-                     r"\s+(?:-\S+\s+)*" + _FILE + r"""|(?:^|[;&|]\s*)(\.{0,2}/[^\s;&|<>"']+\.\w+)""")
+                     r"\s+(?:-\S+\s+)*" + _FILE + r"""|(?:^|[;&|]\s*)(\.{0,2}[/\\][^\s;&|<>"']+\.\w+)""")
 
 
 def handle_hook(data):
@@ -710,11 +748,11 @@ def handle_hook(data):
     inp = data.get("tool_input") or {}
     cwd = Path(data.get("cwd") or os.getcwd())
     targets = []
-    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-        fp = inp.get("file_path") or inp.get("notebook_path")
+    if tool in ("Write", "Edit", "MultiEdit"):
+        fp = inp.get("file_path")
         if fp:
             targets.append(Path(fp))
-    elif tool == "Bash":
+    elif tool in ("Bash", "PowerShell"):
         for m in RUN_CMD.finditer(inp.get("command", "")):
             targets.append(Path(next(g for g in m.groups() if g)))
     learned, notes = [], []
@@ -734,7 +772,7 @@ def handle_hook(data):
         except (OSError, UnicodeDecodeError):
             continue
         parsed = split_literals(code, lang)
-        if looks_secret(code, *parsed):                     # neither stored nor repeated to Claude
+        if looks_secret(code, *parsed, lang):                     # neither stored nor repeated to Claude
             log("skip (looks like it holds a secret):", sp)
             continue
         hit = None
@@ -744,7 +782,7 @@ def handle_hook(data):
             log("fingerprint index failed:", e)
         if hit:
             # already a template: do not learn a copy; tell Claude for next time
-            if tool != "Bash":
+            if tool not in ("Bash", "PowerShell"):
                 record_handwritten(hit["id"])
                 lits = parsed[1]
                 vals = {name: _literal_value(lits[j], typ) for j, name, typ in hit["slots"] if j < len(lits)}
@@ -761,8 +799,7 @@ def handle_hook(data):
 # ---------------------------------------------------------------- tool helpers
 
 def list_learned(limit=10):
-    db = load_db()
-    rows = sorted(db["seen"].values(), key=lambda e: -len(e.get("occasions", [])))
+    rows = sorted(load_records().values(), key=lambda e: -len(e.get("occasions", [])))
     out = []
     for e in rows[:limit]:
         n = len(e.get("occasions", []))
@@ -773,25 +810,27 @@ def list_learned(limit=10):
 
 
 def forget(key):
-    db = load_db()
-    for fp, e in list(db["seen"].items()):
-        if key in (fp, e.get("template")):
-            if e.get("template"):
-                (_tpl_dir() / f"{e['template']}.tpl").unlink(missing_ok=True)
-            del db["seen"][fp]
-            db["ignored"].append(fp)
-            save_db(db)
-            return f"forgot {key}; this code shape will not be learned again"
-    return f"nothing learned under '{key}'"
+    """`key`: a fingerprint, or a learned template's id, which ends in the first 6 digits of the fingerprint.
+    Before 0.6.4 one fingerprint could have several templates, so all of them go."""
+    m = re.fullmatch(r"auto-.*-([0-9a-f]{6})|([0-9a-f]{16})", key)
+    if not m:
+        return f"nothing learned under '{key}'"
+    fps = [fp for fp in load_records() if fp == key or (m.group(1) and fp.startswith(m.group(1)))]
+    files = list(_tpl_dir().glob(f"auto-*-{m.group(1) or key[:6]}.tpl")) if m.group(1) or fps else []
+    if not fps and not files:
+        return f"nothing learned under '{key}'"
+    write_json(_ignored_file(), sorted(set(read_json(_ignored_file(), [])) | set(fps)))
+    for f in files + [_seen_dir() / f"{fp}.json" for fp in fps]:
+        f.unlink(missing_ok=True)
+    return f"forgot {key}; this code shape will not be learned again"
 
 
 def promote(key):
-    db = load_db()
-    e = db["seen"].get(key)
+    e = load_record(key) if re.fullmatch(r"[0-9a-f]{16}", key) else None
     if not e:
         return f"no candidate '{key}' (see shortkey_learn list)"
     tid = write_template(e)
-    save_db(db)
+    save_record(e)
     if tid:
         return f"template {tid} written"
     return "not written: " + ("syntax check failed" if e.get("invalid") else "the code contains {{...}}")
@@ -829,7 +868,8 @@ def main():
         except Exception as e:  # a hook must never break the user's session
             log("error:", e)
         sys.exit(0)
-    print(list_learned())
+    with locked():
+        print(list_learned())
 
 
 if __name__ == "__main__":

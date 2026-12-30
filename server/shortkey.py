@@ -17,6 +17,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -24,7 +25,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.6.3"
+VERSION = "0.6.4"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -232,12 +233,16 @@ def quote_for(lang, v):
         if lang == "rust":
             return _U4.sub(lambda m: m.group(1) + "\\u{" + m.group(2) + "}", j)
         return _U4.sub(lambda m: m.group(1) + "\\" + str(int(m.group(2), 16)).zfill(3), j)
+    if lang in ("python", "go", "ruby", "c", "cpp", "r"):       # JSON writes an emoji as two halves; these need one code
+        esc = "\\u{%x}" if lang == "ruby" else "\\U%08x"
+        s = "".join(esc % ord(c) if ord(c) > 0xFFFF
+                    else "\\%03o" % ord(c) if lang in ("c", "cpp") and ord(c) < 32 and c not in "\b\f\n\r\t"
+                    else json.dumps(c)[1:-1] for c in s)
+        return '"' + (s.replace("#", "\\#") if lang == "ruby" else s) + '"'
     j = json.dumps(s)
     if lang in ("kotlin", "dart", "flutter"):      # "$x" interpolates
         return j.replace("$", "\\$")
-    if lang == "ruby":                             # "#{x}", "#@x", "#$x" interpolate
-        return j.replace("#", "\\#")
-    return j                                       # Python, JS/TS, Apps Script, Go, Java, C#, C, C++, R
+    return j                                       # JS/TS, Apps Script, Java, C#
 
 
 def apply_filter(v, f, lang=""):
@@ -330,9 +335,24 @@ def _text(b):
 
 
 def _run(argv, cwd, timeout):
-    p = subprocess.run(_exe(argv), cwd=str(cwd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
-    p.stdout, p.stderr = _text(p.stdout), _text(p.stderr)
-    return p
+    # PWD: Git Bash would take over our C:/ path from it, and tar reads "C:" as a computer name
+    env = {k: v for k, v in os.environ.items() if k != "PWD"}
+    p = subprocess.Popen(_exe(argv), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # stop the programs it started too (go run, npx): they keep the output open, and we would wait for them
+        if os.name == "nt":
+            subprocess.run([learn.which("taskkill") or "taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+        try:
+            out, _ = p.communicate(timeout=5)
+        except subprocess.TimeoutExpired as e:
+            out = e.stdout
+        raise subprocess.TimeoutExpired(argv, timeout, output=out)
+    return subprocess.CompletedProcess(argv, p.returncode, _text(out), _text(err))
 
 
 def _fill(argv, tpl, path, extra=None):
@@ -456,32 +476,23 @@ def clip(s, limit=MAX_OUT):
 
 # ---------------------------------------------------------------- stats
 
-_STATS = {"data": None}
 HANDWRITTEN_FILE = HOME / "learn" / "handwritten.json"
 
 
 def load_stats():
-    """Usage stats, read from disk once per process and then kept in memory."""
-    if _STATS["data"] is None:
-        try:
-            _STATS["data"] = json.loads(STATS_FILE.read_text())
-        except Exception:
-            _STATS["data"] = {"runs": 0, "chars_saved": 0, "by_template": {}}
-    return _STATS["data"]
+    return learn.read_json(STATS_FILE, {"runs": 0, "chars_saved": 0, "by_template": {}})
 
 
 def add_stats(tpl_id, chars_saved):
-    st = load_stats()
-    st["runs"] += 1
-    st["chars_saved"] += max(0, chars_saved)
-    st["by_template"][tpl_id] = st["by_template"].get(tpl_id, 0) + 1
-    if _INDEX["index"] is not None:          # usage boost without rebuilding the index
-        _INDEX["index"].usage[tpl_id] = st["by_template"][tpl_id]
     try:
-        HOME.mkdir(parents=True, exist_ok=True)
-        tmp = STATS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(st))
-        os.replace(tmp, STATS_FILE)
+        with learn.locked():                 # other Claude windows count in the same file
+            st = load_stats()
+            st["runs"] += 1
+            st["chars_saved"] += max(0, chars_saved)
+            st["by_template"][tpl_id] = st["by_template"].get(tpl_id, 0) + 1
+            learn.write_json(STATS_FILE, st)
+        if _INDEX["index"] is not None:      # usage boost without rebuilding the index
+            _INDEX["index"].usage[tpl_id] = st["by_template"][tpl_id]
     except OSError as e:
         log("stats not saved:", e)
 
@@ -521,10 +532,7 @@ def _tpl_hash(tpl):
 
 
 def _approvals():
-    try:
-        return json.loads(APPROVED_FILE.read_text())
-    except (OSError, ValueError):
-        return {}
+    return learn.read_json(APPROVED_FILE, {})
 
 
 def needs_approval(tpl):
@@ -533,11 +541,8 @@ def needs_approval(tpl):
 
 
 def approve(tpl):
-    HOME.mkdir(parents=True, exist_ok=True)
-    tmp = APPROVED_FILE.with_suffix(f".tmp{os.getpid()}")
     with learn.locked():                 # another process may be approving a different template
-        tmp.write_text(json.dumps(dict(_approvals(), **{tpl["id"]: _tpl_hash(tpl)})))
-        os.replace(tmp, APPROVED_FILE)
+        learn.write_json(APPROVED_FILE, dict(_approvals(), **{tpl["id"]: _tpl_hash(tpl)}))
 
 
 def _visible(code):
@@ -573,6 +578,15 @@ def approve_in_terminal(tid):
         print("approved")
 
 
+def _made_by(tpl, path):
+    """True if the file is this template's own unedited output, so running it again may replace it."""
+    try:
+        hit = trace_code(path.read_text(encoding="utf-8"), tpl["lang"], {tpl["id"]: tpl})
+    except (OSError, ValueError):
+        return False
+    return bool(hit) and hit["kind"] == "exact"
+
+
 def t_run(args):
     tpls = load_templates()
     tid = args.get("id") or args.get("template_id")
@@ -600,10 +614,10 @@ def t_run(args):
     path = Path(out).expanduser()
     if not path.is_absolute():
         path = cwd / path
-    if path.exists() and not args.get("overwrite", True):
-        raise ValueError(f"{path} exists (set overwrite=true)")
+    if args.get("out") and path.exists() and not args.get("overwrite") and not _made_by(tpl, path):
+        raise ValueError(f"{path} already exists, nothing was written. Use another `out`, or overwrite=true to replace it")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(code, encoding="utf-8")
+    path.write_bytes(code.encode("utf-8"))     # not write_text: Windows line endings break scripts on Linux
     if tpl["lang"] == "bash":
         path.chmod(0o755)
 
@@ -804,10 +818,7 @@ def t_generate(args):
 
 def t_stats(args):
     st = load_stats()
-    try:
-        hand = json.loads(HANDWRITTEN_FILE.read_text())
-    except (OSError, ValueError):
-        hand = {}
+    hand = learn.read_json(HANDWRITTEN_FILE, {})
     top = sorted(st["by_template"].items(), key=lambda x: -x[1])[:5]
     return (f"runs: {st['runs']} | code chars Claude did not write: {st['chars_saved']} "
             f"(~{st['chars_saved'] // 4} output tokens)\n"
@@ -832,6 +843,7 @@ TOOLS = [
          "id": {"type": "string"},
          "vars": {"type": "object", "description": "var name -> value"},
          "out": {"type": "string", "description": "file path (default shortkey_out/<id>.<ext>)"},
+         "overwrite": {"type": "boolean", "description": "replace an existing `out` file"},
          "cwd": {"type": "string", "description": "working dir (default server cwd)"},
          "run": {"type": "boolean", "description": "default: true unless template is a server"},
          "args": {"type": "array", "items": {"type": "string"}},
@@ -884,8 +896,14 @@ def unquote_for(lang, lit):
         t = re.sub(r"(?<!\\)((?:\\\\)*)\\\$", lambda m: m.group(1) + "$", t)
     if lang == "ruby":
         t = re.sub(r"(?<!\\)((?:\\\\)*)\\#", lambda m: m.group(1) + "#", t)
-    if lang in ("rust", "php"):
-        t = re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda m: "\\u%04x" % int(m.group(1), 16), t)
+    if lang in ("rust", "php", "ruby"):
+        t = re.sub(r"(?<!\\)((?:\\\\)*)\\u\{([0-9a-fA-F]+)\}",
+                   lambda m: m.group(1) + json.dumps(chr(int(m.group(2), 16)))[1:-1], t)
+    if lang in ("python", "go", "c", "cpp", "r"):
+        t = re.sub(r"(?<!\\)((?:\\\\)*)\\U([0-9a-fA-F]{8})",
+                   lambda m: m.group(1) + json.dumps(chr(int(m.group(2), 16)))[1:-1], t)
+    if lang in ("c", "cpp"):
+        t = re.sub(r"(?<!\\)((?:\\\\)*)\\([0-7]{3})", lambda m: m.group(1) + "\\u%04x" % int(m.group(2), 8), t)
     if lang == "lua":
         t = re.sub(r"(?<!\\)((?:\\\\)*)\\(\d{3})", lambda m: m.group(1) + "\\u%04x" % int(m.group(2)), t)
     return json.loads(t)
@@ -981,13 +999,15 @@ def trace_code(code, lang="", templates=None):
         return {"tpl": t, "kind": "exact", "vars": values, "similarity": 1.0}
     # edited code: compare token skeletons (literals removed)
     import difflib
-    best, best_r = None, 0.0
+    best, best_r, mine = None, 0.0, {}
     for t in cands:
+        if t["lang"] not in mine:
+            mine[t["lang"]] = _skeleton(code, t["lang"])
         try:
             ref, _ = render(t, {})
         except ValueError:
             continue
-        a, b = _skeleton(code, t["lang"]), _skeleton(ref, t["lang"])
+        a, b = mine[t["lang"]], _skeleton(ref, t["lang"])
         if not a or not b or min(len(a), len(b)) / max(len(a), len(b)) < 0.6:
             continue
         r = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
@@ -1063,7 +1083,8 @@ def t_trace(args):
 def t_learn(args):
     action = args.get("action", "list")
     if action == "list":
-        return learn.list_learned(int(args.get("limit", 10)))
+        with learn.locked():
+            return learn.list_learned(int(args.get("limit", 10)))
     invalidate_templates()
     if action == "forget":
         with learn.locked():

@@ -19,7 +19,7 @@ shortkey turns most tasks into the first kind:
 - `shortkey_find` returns at most 3 candidates, each with its variables and defaults.
 - Every learned template starts with a comment block that says exactly what may change:
   ```python
-  # shortkey learned template auto-count-hits-1a2b3c: Count lines in a log file that contain a word — learned from count_hits, seen 3x
+  # shortkey learned template auto-count-hits-1a2b3c: Count lines in a log file that contain a word — learned from count_hits
   # VARS: path (str, file or folder path) = "c.log"; word (str, value that changed between runs) = "TIMEOUT"
   # RETURNS: prints its result to stdout; non-zero exit code on error
   # Change only the VARS values; keep the rest of the code as is.

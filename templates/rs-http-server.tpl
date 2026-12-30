@@ -31,7 +31,7 @@ use std::net::TcpListener;
 fn main() {
     let port: u16 = {{port}};
     let resource = format!("/{}", {{resource|q}});
-    let listener = TcpListener::bind(("0.0.0.0", port)).expect("bind failed");
+    let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind failed");
     println!("listening on http://localhost:{} (GET /health, GET/POST {})", port, resource);
     let mut store: Vec<String> = Vec::new();
     for stream in listener.incoming().flatten() {

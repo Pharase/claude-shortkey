@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -89,6 +90,7 @@ class ShortkeyTest(unittest.TestCase):
         env = dict(os.environ, SHORTKEY_HOME=str(cls.tmp / "home"), WORK=str(cls.work),
                    SHORTKEY_MODEL="fake", ANTHROPIC_API_KEY="YOUR_API_KEY", SHORTKEY_API_KEY="YOUR_API_KEY",
                    SHORTKEY_API_URL=f"http://127.0.0.1:{cls.httpd.server_port}/v1/chat/completions")
+        cls.env = env
         cls.c = Client(env)
         r = cls.c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                      "clientInfo": {"name": "test", "version": "0"}})
@@ -159,6 +161,48 @@ class ShortkeyTest(unittest.TestCase):
         sub.mkdir(exist_ok=True)
         (sub / "a.txt").write_text("a")
         self.assertIn("created", self.run_ok("sh-backup-dir", vars={"src": "proj", "dest": "bk"}))
+
+    def test_backup_deletes_only_its_own_old_backups(self):
+        w = Path(self.env["WORK"]) / "backups"
+        (w / "app").mkdir(parents=True)
+        (w / "bk").mkdir()
+        for name in ("app-20260101-120000", "app-data-20260101-120000", "app-2-20260101-120000"):
+            (w / "bk" / f"{name}.tar.gz").write_text("x")
+            os.utime(w / "bk" / f"{name}.tar.gz", (1e9, 1e9))
+        self.run_ok("sh-backup-dir", vars={"src": "app", "dest": "bk", "keep": 1}, cwd=str(w))
+        left = {p.name for p in (w / "bk").iterdir()}
+        self.assertEqual(len(left), 3, left)
+        self.assertNotIn("app-20260101-120000.tar.gz", left)
+
+    def test_out_does_not_replace_other_files(self):
+        w = Path(self.env["WORK"])
+        (w / "mine.py").write_text("precious")
+        call = {"id": "py-word-freq", "out": "mine.py", "run": False}
+        text, err = self.c.call("shortkey_run", **call)
+        self.assertTrue(err)
+        self.assertIn("already exists", text)
+        self.assertEqual((w / "mine.py").read_text(), "precious")
+        self.assertFalse(self.c.call("shortkey_run", overwrite=True, **call)[1])
+        self.assertFalse(self.c.call("shortkey_run", vars={"top": 3}, **call)[1])      # its own output
+        self.assertNotIn(b"\r\n", (w / "mine.py").read_bytes())
+
+    def test_timeout_also_stops_programs_started_by_the_program(self):
+        code = "import subprocess, sys; subprocess.run([sys.executable, '-c', 'import time; time.sleep(30)'])"
+        t = time.time()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            shortkey._run([sys.executable, "-c", code], self.env["WORK"], 2)
+        self.assertLess(time.time() - t, 6)
+
+    def test_two_servers_count_in_the_same_stats(self):
+        other = Client(self.env)
+        try:
+            runs = []
+            for c in (self.c, other, self.c, other):
+                c.call("shortkey_run", id="py-word-freq", run=False)
+                runs.append(int(c.call("shortkey_stats")[0].split("runs: ")[1].split()[0]))
+            self.assertEqual(runs, list(range(runs[0], runs[0] + 4)))
+        finally:
+            other.close()
 
     def test_program_output_in_any_language(self):
         (self.work / "thai.txt").write_text("สวัสดี สวัสดี โลก\n", encoding="utf-8")

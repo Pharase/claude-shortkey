@@ -29,7 +29,8 @@ $port = {{port}}
 $resource = '/' + {{resource|q}}
 $store = [System.Collections.Generic.List[object]]::new()
 $listener = [System.Net.HttpListener]::new()
-$listener.Prefixes.Add("http://*:$port/")
+$listener.Prefixes.Add("http://localhost:$port/")
+$listener.Prefixes.Add("http://127.0.0.1:$port/")
 $listener.Start()
 "listening on http://localhost:$port (GET /health, GET/POST $resource)"
 while ($listener.IsListening) {

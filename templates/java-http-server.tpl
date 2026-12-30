@@ -45,7 +45,7 @@ class Main {
     public static void main(String[] args) throws Exception {
         int port = {{port}};
         String resource = "/" + {{resource|q}};
-        HttpServer s = HttpServer.create(new InetSocketAddress(port), 0);
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         s.createContext("/health", ex -> send(ex, 200, "{\"ok\":true}"));
         s.createContext(resource, ex -> {
             switch (ex.getRequestMethod()) {

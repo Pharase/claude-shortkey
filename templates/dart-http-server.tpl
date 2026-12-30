@@ -32,7 +32,7 @@ Future<void> main() async {
   const port = {{port}};
   final resource = '/' + {{resource|q}};
   final store = <Map<String, dynamic>>[];
-  final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   print('listening on http://localhost:$port (GET /health, GET/POST $resource)');
   await for (final req in server) {
     final res = req.response..headers.contentType = ContentType.json;

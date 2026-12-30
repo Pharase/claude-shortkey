@@ -33,7 +33,8 @@ int port = {{port}};
 string resource = "/" + {{resource|q}};
 var store = new JsonArray();
 var listener = new HttpListener();
-listener.Prefixes.Add($"http://*:{port}/");
+listener.Prefixes.Add($"http://localhost:{port}/");
+listener.Prefixes.Add($"http://127.0.0.1:{port}/");
 listener.Start();
 Console.WriteLine($"listening on http://localhost:{port} (GET /health, GET/POST {resource})");
 while (true)
