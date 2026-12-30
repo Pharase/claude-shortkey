@@ -498,7 +498,7 @@ APPROVED_FILE = HOME / "approved.json"
 
 
 def _tpl_hash(tpl):
-    return hashlib.sha256(json.dumps([tpl["body"], tpl["vars"], tpl.get("run"), tpl.get("run_args")]).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([tpl["body"], tpl["vars"], tpl["lang"], tpl.get("run"), tpl.get("run_args")]).encode()).hexdigest()
 
 
 def _approvals():
@@ -525,12 +525,12 @@ def _visible(code):
     return "".join(c if c.isprintable() or c in "\n\t" else "?" for c in code)
 
 
-def refusal(tpl, code, path):
-    """None if this template may run now (asks the user if needed), else the reason for Claude."""
+def refusal(tpl, code):
+    """None if this template may be used now (asks the user if needed), else the reason for Claude."""
     if not needs_approval(tpl):
         return None
-    answer = ask_user(f"Run the learned template {tpl['id']} for the first time? It was made from code that was "
-                      f"written or run repeatedly on this computer. Full code: {path}\n\n{clip(_visible(code), 1500)}")
+    answer = ask_user(_visible(f"Use the learned template {tpl['id']} for the first time? It was made from code that was "
+                               f"written or run repeatedly on this computer. Its full code:\n\n{code}"))
     if answer:
         approve(tpl)
         return None
@@ -571,6 +571,9 @@ def t_run(args):
         note = f"converted {tid} -> {target['id']}" + (f" (no equivalent for: {', '.join(dropped)})" if dropped else "")
         tpl, tid = target, target["id"]
     code, unknown = render(tpl, values)
+    refused = refusal(tpl, code)         # before anything is written or a start command is returned
+    if refused:
+        return refused
 
     cwd = Path(args.get("cwd") or os.getcwd()).expanduser()
     out = args.get("out") or f"shortkey_out/{tid}.{EXT.get(tpl['lang'], 'txt')}"
@@ -609,15 +612,9 @@ def t_run(args):
             msg.append(f"not written to run: '{e.args[0]}' is not installed")
             return "\n".join(msg)
         steps = p["build"] + [p["run"] + extra]
-        if needs_approval(tpl):
-            msg.append("the user has not approved this learned template: show them the code before anyone runs it")
         msg.append("not run. start with: " + " && ".join(" ".join(shlex.quote(a) for a in st) for st in steps))
         return "\n".join(msg)
 
-    refused = refusal(tpl, code, path)
-    if refused:
-        msg.append(refused)
-        return "\n".join(msg)
     timeout = int(args.get("timeout", RUN_TIMEOUT))
     t0 = time.time()
     cmd, note = prepare(tpl, path, code, timeout, cwd)
@@ -1092,13 +1089,15 @@ def ask_user(message):
     ask_id = f"ask-{_SESSION['asked']}"
     send({"jsonrpc": "2.0", "id": ask_id, "method": "elicitation/create",
           "params": {"message": message, "requestedSchema": {"type": "object", "properties": {}}}})
-    for m in read_messages():
+    for m in _INBOX:
         if m.get("id") == ask_id and "method" not in m:
             return (m.get("result") or {}).get("action") == "accept"
-        if (m.get("method") == "notifications/cancelled"
-                and (m.get("params") or {}).get("requestId") == _SESSION["request"]):
-            return False                 # the user stopped the tool call
-        if m.get("method") == "ping":
+        if m.get("method") == "notifications/cancelled":
+            cancelled = (m.get("params") or {}).get("requestId")
+            if cancelled == _SESSION["request"]:
+                return False             # the user stopped the tool call
+            _WAITING[:] = [w for w in _WAITING if w.get("id") != cancelled]
+        elif m.get("method") == "ping":
             handle(m)
         else:
             _WAITING.append(m)
@@ -1112,7 +1111,8 @@ def handle(msg):
     if mid is None or method is None:  # notification, or a late answer to a cancelled question: no reply
         return
     if method == "initialize":
-        _SESSION["can_ask"] = "elicitation" in (params.get("capabilities") or {})
+        asks = (params.get("capabilities") or {}).get("elicitation")
+        _SESSION["can_ask"] = asks is not None and (not asks or "form" in asks)      # {} means form
         result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
                   "capabilities": {"tools": {"listChanged": False}},
                   "serverInfo": {"name": "shortkey-code", "version": VERSION}}
@@ -1152,11 +1152,14 @@ def read_messages():
         yield from (msg if isinstance(msg, list) else [msg])
 
 
+_INBOX = read_messages()                 # one reader for main() and ask_user(), so no message is lost
+
+
 def main():
     if sys.argv[1:2] == ["approve"] and len(sys.argv) == 3:
         return approve_in_terminal(sys.argv[2])
     log(f"v{VERSION} ready; {len(load_templates())} templates")
-    for first in read_messages():
+    for first in _INBOX:
         _WAITING.append(first)
         while _WAITING:
             m = _WAITING.pop(0)

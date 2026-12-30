@@ -201,14 +201,19 @@ class LearnTest(unittest.TestCase):
         self.assertIn("if WORD in line", q["params"]["message"])        # the user sees the code
         put(id=q["id"], result={"action": "decline"})
         self.assertIn("did not approve", text(get()))
+        self.assertFalse((self.work / "shortkey_out").exists())         # nothing is written before the answer
 
         q = run(3)                                                      # tool call cancelled while asking: no hang
         put(id=4, method="ping")
         self.assertEqual(get()["id"], 4)
         put(id=5, method="tools/list")                                  # waits its turn, is not lost
-        put(method="notifications/cancelled", params={"requestId": 3})
+        put(id=55, method="tools/list")                                 # cancelled while waiting: dropped
+        put(method="notifications/cancelled", params={"requestId": 55})
+        batch = [{"method": "notifications/cancelled", "params": {"requestId": 3}}, {"id": 56, "method": "ping"}]
+        p.stdin.write(json.dumps(batch).encode() + b"\n")
+        p.stdin.flush()
         self.assertIn("did not approve", text(get()))
-        self.assertEqual(get()["id"], 5)
+        self.assertEqual([get()["id"], get()["id"]], [5, 56])
         put(id=q["id"], result={"action": "accept"})                    # a late answer approves nothing
 
         q = run(6)
