@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "server"))
 import shortkey  # noqa: E402
 
 # Values with characters that each language must escape differently.
-TRICKY = "a $b #{c} 'd' \"e\" ~f {g} é"
+TRICKY = "a $b #{c} 'd' \"e\" ~f {g} é 😀 \x1b[0m \\U0001f600 \\u{41} \\033"
 
 
 def tricky_values(tpl):

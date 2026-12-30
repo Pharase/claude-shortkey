@@ -6,13 +6,14 @@ Last updated: 2026-12-30
 
 ## What the plugin records
 
-**Auto-learning is on by default.** After Claude writes or edits a code file, or runs one with a Bash command, a hook reads that file on your computer. This includes files you wrote yourself, if Claude edits or runs them. The first time it runs, Claude Code shows you a notice.
+**Auto-learning is on by default.** After Claude writes or edits a code file, or runs one with a Bash or PowerShell command, a hook reads that file on your computer. This includes files you wrote yourself, if Claude edits or runs them. The first time it runs, Claude Code shows you a notice.
 
 Everything is stored in `~/.claude-shortkey/` (or the folder set in `SHORTKEY_HOME`):
 
 | File | What is in it |
 |---|---|
-| `learn/observed.json` | The code of each file seen, including its comments and values, up to 8 earlier sets of values, the file's path, and when it was seen |
+| `learn/seen/` | One file per code shape: the code, including its comments and values, up to 8 earlier sets of values, the file's path, and when it was seen |
+| `learn/ignored.json` | Fingerprints of code you told it to forget |
 | `learn/handwritten.json` | How often code was written by hand although a template existed |
 | `learn/fp_index.json` | An index of the templates |
 | `learn/notice_shown`, `python_missing_shown`, `learn/lock` | Empty files: the first two note that a message was already shown; the lock keeps two programs from writing at the same time |
@@ -26,7 +27,7 @@ Programs made from templates are written to `shortkey_out/` in your project, or 
 
 **Not recorded:** files under 5 lines or over 20,000 characters, files run in a way the hook does not recognize, files that are not in a supported language, files in folders such as `.git`, `node_modules`, `venv`, `dist` and `build`, and code that looks like it contains a password, key or token. That last check looks for known patterns, so **it can miss a secret**. Don't keep secrets in code.
 
-There is no automatic expiry: the data stays until you delete it.
+There is no automatic expiry: the data stays until you delete it. A damaged file is kept next to the new one as `*.damaged-<time>`.
 
 ## What can leave your computer
 

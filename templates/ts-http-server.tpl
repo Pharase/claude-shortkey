@@ -43,4 +43,4 @@ http.createServer((req, res) => {
     try { const item = { ...JSON.parse(raw || "{}"), id: store.length + 1 }; store.push(item); send(res, 201, item); }
     catch { send(res, 400, { error: "invalid json" }); }
   });
-}).listen({{port}}, () => console.log(`listening on http://localhost:${ {{port}} } (GET /health, GET/POST ${RESOURCE})`));
+}).listen({{port}}, "127.0.0.1", () => console.log(`listening on http://localhost:${ {{port}} } (GET /health, GET/POST ${RESOURCE})`));

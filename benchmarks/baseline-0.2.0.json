@@ -320,21 +320,21 @@
     }
   },
   "overhead": {
-    "find_ms": 1.298,
-    "render_ms": 10.328,
-    "trace_ms": 11.681,
-    "hook_learn_ms": 95.5,
-    "hook_match_ms": 91.9,
-    "hook_work_ms": 11.9735,
+    "find_ms": 0.789,
+    "render_ms": 4.965,
+    "trace_ms": 5.447,
+    "hook_learn_ms": 57.8,
+    "hook_match_ms": 55.5,
+    "hook_work_ms": 5.9165,
     "compile_warm_s": {
-      "rs": 0.315,
-      "c": 0.092,
-      "cpp": 0.807,
-      "java": 0.733
+      "rs": 0.229,
+      "c": 0.06,
+      "cpp": 0.475,
+      "java": 0.447
     },
     "js_ts_run_s": {
-      "js-grep-lines": 0.041,
-      "ts-word-freq": 0.158
+      "js-grep-lines": 0.026,
+      "ts-word-freq": 0.104
     }
   },
   "overhead_measured": "2026-12-30 on Linux x86_64, 4 CPUs"

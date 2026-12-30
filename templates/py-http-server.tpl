@@ -49,4 +49,4 @@ class Handler(BaseHTTPRequestHandler):
 
 
 print(f"listening on http://localhost:{PORT}  (GET /health, GET/POST {RESOURCE})")
-ThreadingHTTPServer(("", PORT), Handler).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

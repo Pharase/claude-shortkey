@@ -1,6 +1,6 @@
 # Shortkey Code
 
-`v0.6.3` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
+`v0.6.4` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
@@ -125,7 +125,7 @@ On Windows, use `"command": "python"` (or `"py"`) if `python3` is not found.
 | Tool | What Claude sends | What comes back |
 |---|---|---|
 | `shortkey_find` | `task` (2-6 words), `lang` | up to 3 template ids with their vars and defaults, or the language's universal skeleton |
-| `shortkey_run` | `id`, `vars` (only the changed ones), optional `to_lang`, `out`, `cwd`, `run`, `args`, `timeout` | file path, exit code, trimmed stdout/stderr |
+| `shortkey_run` | `id`, `vars` (only the changed ones), optional `to_lang`, `out`, `overwrite`, `cwd`, `run`, `args`, `timeout` | file path, exit code, trimmed stdout/stderr |
 | `shortkey_trace` | `code` or `path`, optional `lang`, `to_lang` | the template it came from, its family, the filled-in values, the same task in other languages, and the exact call to convert it |
 | `shortkey_show` | `id` | the template code (only when the logic must change) |
 | `shortkey_save` | template text | saved to `~/.claude-shortkey/templates/` |
@@ -198,7 +198,7 @@ the install command for your platform. `--json` for scripts, `--strict` to fail 
 
 ## Speed
 
-- **Everything stays in memory.** Templates, their parsed metadata, trace patterns, the search index and usage stats are loaded once per server process. Changes are noticed with a few `stat` calls, at most every 2 seconds (`SHORTKEY_RELOAD_SECONDS`); nothing is re-read unless a file changed.
+- **Everything stays in memory.** Templates, their parsed metadata, trace patterns and the search index are loaded once per server process. Changes are noticed with a few `stat` calls, at most every 2 seconds (`SHORTKEY_RELOAD_SECONDS`); nothing is re-read unless a file changed.
 - **Compiled programs are cached.** Rust, C, C++ and Java builds are stored in `~/.claude-shortkey/bin_cache/`, keyed by SHA-256 of the source, compiler and flags. A warm run skips the compiler entirely; the cache keeps the 200 most recently used builds (`SHORTKEY_BIN_CACHE_MAX`).
 - **Fast JavaScript and TypeScript.** shortkey uses `bun`, then `deno`, then `node` / `tsx`, whichever is installed first. Force one with `SHORTKEY_JS_RUNTIME=node`.
 - **A light hook.** The learning hook starts Python with `-S`, recognizes known templates by one lookup in a precomputed fingerprint table, and does about 1-2 ms of work per file.
@@ -226,7 +226,7 @@ Code that was edited by hand is still recognized as a close match (`edited`, wit
 
 ## Auto-learning (Claude Code)
 
-**This is on by default and stays on your computer.** A `PostToolUse` hook runs after each file Claude writes or edits and each Bash command. It stores the code it sees in `~/.claude-shortkey/` and makes no network requests. Claude Code shows you a notice the first time. [PRIVACY.md](PRIVACY.md) lists what is stored, what Claude can see, and how to delete it.
+**This is on by default and stays on your computer.** A `PostToolUse` hook runs after each file Claude writes or edits and each Bash or PowerShell command. It stores the code it sees in `~/.claude-shortkey/` and makes no network requests. Claude Code shows you a notice the first time. [PRIVACY.md](PRIVACY.md) lists what is stored, what Claude can see, and how to delete it.
 
 To turn it off, add `"env": { "SHORTKEY_LEARN": "0" }` to `~/.claude/settings.json` and restart Claude Code. On Windows the hook needs Git Bash; without it, nothing is learned and everything else works.
 
@@ -245,7 +245,7 @@ It watches files that Claude **writes, edits or runs**:
 7. **You approve it first.** The first time Claude wants to use a learned template, you see its full code and Claude Code asks you. Claude cannot answer for you, and a template that changes asks again. In a client that cannot show the question, approve it in a terminal: `python3 server/shortkey.py approve <id>` (`python` or `py` on Windows if `python3` is not found).
 8. Each later occasion **updates the template** with new defaults and variables.
 
-Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `site-packages`, `target`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines or over 20,000 characters. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
+Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens, `password = "..."` style assignments, and in shell scripts `PASSWORD=...` and `curl -u user:...`. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `site-packages`, `target`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines or over 20,000 characters. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
 
 ## Search
 
@@ -351,48 +351,48 @@ Setup, a Continue config example and rules for small models: [docs/local-models.
 `python3 benchmarks/run.py --update-readme` regenerates this table. Full numbers are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) and `benchmarks/results.json`.
 
 <!-- BENCH:START -->
-**v0.2.0 → v0.6.2** (`benchmarks/overhead.py`, medians). Before: measured 2026-12-30 on Linux x86_64, 4 CPUs. After: measured 2026-12-30 on Linux x86_64, 4 CPUs.
+**v0.2.0 → v0.6.4** (`benchmarks/overhead.py`, medians). Before: measured 2026-12-30 on Linux x86_64, 4 CPUs. After: measured 2026-12-30 on Linux x86_64, 4 CPUs.
 
 | Measure | Before | After | Change |
 |---|---|---|---|
-| Search (`shortkey_find`) | 1.30 ms | 0.14 ms | 10× faster |
-| Fill and write a template | 10.33 ms | 0.50 ms | 21× faster |
-| Trace code to its template | 11.681 ms | 0.029 ms | 403× faster |
-| Hook work per file (in-process) | 11.97 ms | 1.64 ms | 7× faster |
-| Hook end to end (incl. Python start-up) | 96 ms | 48 ms | 2× faster |
-| Rust warm run (binary cache) | 315 ms | 2 ms | 158× faster |
-| C warm run (binary cache) | 92 ms | 7 ms | 13× faster |
-| C++ warm run (binary cache) | 807 ms | 3 ms | 269× faster |
-| Java warm run (binary cache) | 733 ms | 99 ms | 7× faster |
-| JavaScript warm run (bun when installed) | 41 ms | 7 ms | 6× faster |
-| TypeScript warm run (bun when installed) | 158 ms | 7 ms | 23× faster |
+| Search (`shortkey_find`) | 0.79 ms | 0.06 ms | 13× faster |
+| Fill and write a template | 4.96 ms | 0.52 ms | 10× faster |
+| Trace code to its template | 5.447 ms | 0.014 ms | 389× faster |
+| Hook work per file (in-process) | 5.92 ms | 0.95 ms | 6× faster |
+| Hook end to end (incl. Python start-up) | 58 ms | 31 ms | 2× faster |
+| Rust warm run (binary cache) | 229 ms | 2 ms | 114× faster |
+| C warm run (binary cache) | 60 ms | 4 ms | 15× faster |
+| C++ warm run (binary cache) | 475 ms | 2 ms | 238× faster |
+| Java warm run (binary cache) | 447 ms | 71 ms | 6× faster |
+| JavaScript warm run (bun when installed) | 26 ms | 6 ms | 4× faster |
+| TypeScript warm run (bun when installed) | 104 ms | 6 ms | 17× faster |
 
-Token savings: 73.3% → 74.4% fewer output tokens, 62.4% → 63.7% lower token cost (tool definitions: ~758 → ~761 input tokens).
+Token savings: 73.3% → 74.4% fewer output tokens, 62.4% → 63.8% lower token cost (tool definitions: ~758 → ~782 input tokens).
 
-**All 178 templates: Claude writes 74.4% fewer output tokens; total token cost is 63.7% lower** (5:1 output:input price). Fixed cost: the tool definitions add ~761 input tokens per session.
+**All 178 templates: Claude writes 74.4% fewer output tokens; total token cost is 63.8% lower** (5:1 output:input price). Fixed cost: the tool definitions add ~782 input tokens per session.
 
 | Language | Templates | Hand-written code (tokens) | With shortkey: written / read | Output tokens saved | Cost saved | Search top-1 | Search | Trace | Run cold / warm | Runs OK | Universal skeleton saves |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Python | 10 | 191 | 60 / 125 | **68.5%** | 55.4% | 100% | 0.06 ms | 0.02 ms | 0.02 s / 0.02 s | 9/9 | ~190 tokens |
-| JavaScript | 3 | 166 | 61 / 115 | **63.5%** | 49.7% | 100% | 0.05 ms | 0.02 ms | 0.0 s / 0.01 s | 2/2 | ~158 tokens |
-| TypeScript | 10 | 146 | 61 / 126 | **57.9%** | 40.7% | 90% | 0.09 ms | 0.02 ms | 0.0 s / 0.0 s | 9/9 | ~175 tokens |
-| Bash | 2 | 122 | 58 / 94 | **52.5%** | 37.0% | 100% | 0.06 ms | 0.09 ms | 0.01 s / 0.01 s | 2/2 | ~112 tokens |
-| Go | 1 | 110 | 60 / 74 | **45.5%** | 32.0% | 100% | 0.03 ms | 0.02 ms | 8.98 s / 0.06 s | 1/1 | ~182 tokens |
-| Ruby | 10 | 120 | 60 / 120 | **50.0%** | 30.0% | 90% | 0.06 ms | 0.02 ms | 0.12 s / 0.11 s | 9/9 | ~140 tokens |
-| PHP | 10 | 133 | 60 / 118 | **55.0%** | 37.2% | 90% | 0.06 ms | 0.02 ms | 0.05 s / 0.06 s | 9/9 | ~181 tokens |
-| Rust | 10 | 274 | 58 / 113 | **78.7%** | 70.4% | 80% | 0.08 ms | 0.02 ms | 0.23 s / 0.0 s | 9/9 | ~208 tokens |
-| Java | 10 | 258 | 60 / 114 | **76.9%** | 68.1% | 90% | 0.06 ms | 0.02 ms | 0.55 s / 0.07 s | 9/9 | ~242 tokens |
-| C# | 10 | 169 | 60 / 119 | **64.4%** | 50.3% | 90% | 0.07 ms | 0.02 ms | 0.63 s / 0.6 s | 9/9 | ~170 tokens |
-| C | 10 | 391 | 59 / 114 | **85.0%** | 79.1% | 80% | 0.06 ms | 0.03 ms | 0.06 s / 0.0 s | 9/9 | ~234 tokens |
-| C++ | 10 | 343 | 59 / 114 | **82.7%** | 76.0% | 80% | 0.11 ms | 0.03 ms | 0.57 s / 0.0 s | 9/9 | ~267 tokens |
-| PowerShell | 10 | 145 | 61 / 126 | **57.7%** | 40.3% | 90% | 0.07 ms | 0.02 ms | 0.59 s / 0.57 s | 9/9 | ~173 tokens |
-| R | 10 | 105 | 59 / 118 | **44.1%** | 21.7% | 90% | 0.08 ms | 0.02 ms | 0.11 s / 0.12 s | 10/10 | ~158 tokens |
-| Lua | 10 | 191 | 60 / 102 | **68.8%** | 58.1% | 100% | 0.05 ms | 0.02 ms | 0.0 s / 0.0 s | 10/10 | ~178 tokens |
-| Kotlin | 10 | 158 | 60 / 118 | **62.3%** | 47.4% | 90% | 0.06 ms | 0.02 ms | 3.22 s / 1.12 s | 9/9 | ~162 tokens |
-| Dart | 10 | 183 | 60 / 122 | **67.0%** | 53.6% | 90% | 0.07 ms | 0.02 ms | 0.21 s / 0.21 s | 9/9 | ~188 tokens |
-| Flutter | 10 | 504 | 63 / 163 | **87.5%** | 81.1% | 100% | 0.04 ms | 0.03 ms | – | not run | ~255 tokens |
-| OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 0.06 ms | 0.02 ms | – | not run | ~124 tokens |
-| Google Apps Script | 12 | 356 | 62 / 174 | **82.5%** | 72.7% | 92% | 0.06 ms | 0.02 ms | – | not run | ~625 tokens |
+| Python | 10 | 191 | 60 / 125 | **68.5%** | 55.4% | 100% | 0.09 ms | 0.03 ms | 0.03 s / 0.02 s | 9/9 | ~190 tokens |
+| JavaScript | 3 | 167 | 61 / 115 | **63.7%** | 50.0% | 100% | 0.07 ms | 0.03 ms | 0.01 s / 0.01 s | 2/2 | ~158 tokens |
+| TypeScript | 10 | 146 | 61 / 126 | **58.0%** | 40.9% | 90% | 0.1 ms | 0.08 ms | 0.01 s / 0.01 s | 9/9 | ~175 tokens |
+| Bash | 2 | 140 | 58 / 94 | **58.4%** | 44.9% | 100% | 0.1 ms | 0.05 ms | 0.02 s / 0.01 s | 2/2 | ~112 tokens |
+| Go | 1 | 110 | 60 / 74 | **45.5%** | 32.0% | 100% | 0.05 ms | 0.03 ms | 15.17 s / 0.07 s | 1/1 | ~182 tokens |
+| Ruby | 10 | 120 | 60 / 120 | **50.1%** | 30.2% | 90% | 0.09 ms | 0.03 ms | 0.07 s / 0.06 s | 9/9 | ~140 tokens |
+| PHP | 10 | 133 | 60 / 118 | **55.0%** | 37.2% | 90% | 0.1 ms | 0.03 ms | 0.04 s / 0.04 s | 9/9 | ~181 tokens |
+| Rust | 10 | 274 | 58 / 113 | **78.7%** | 70.4% | 80% | 0.09 ms | 0.03 ms | 0.29 s / 0.0 s | 9/9 | ~208 tokens |
+| Java | 10 | 259 | 60 / 114 | **76.9%** | 68.1% | 90% | 0.08 ms | 0.03 ms | 0.72 s / 0.09 s | 9/9 | ~242 tokens |
+| C# | 10 | 171 | 60 / 119 | **64.7%** | 50.8% | 90% | 0.12 ms | 0.03 ms | 0.73 s / 0.69 s | 9/9 | ~170 tokens |
+| C | 10 | 391 | 59 / 114 | **85.0%** | 79.1% | 80% | 0.09 ms | 0.03 ms | 0.07 s / 0.0 s | 9/9 | ~234 tokens |
+| C++ | 10 | 343 | 59 / 114 | **82.7%** | 76.1% | 80% | 0.15 ms | 0.07 ms | 0.75 s / 0.0 s | 9/9 | ~267 tokens |
+| PowerShell | 10 | 146 | 61 / 126 | **58.1%** | 40.9% | 90% | 0.09 ms | 0.02 ms | 0.73 s / 0.71 s | 9/9 | ~173 tokens |
+| R | 10 | 105 | 59 / 118 | **44.1%** | 21.7% | 90% | 0.12 ms | 0.03 ms | 0.14 s / 0.14 s | 10/10 | ~158 tokens |
+| Lua | 10 | 191 | 60 / 102 | **68.8%** | 58.1% | 100% | 0.07 ms | 0.03 ms | 0.0 s / 0.0 s | 10/10 | ~178 tokens |
+| Kotlin | 10 | 159 | 60 / 118 | **62.4%** | 47.6% | 90% | 0.08 ms | 0.03 ms | 4.13 s / 1.45 s | 9/9 | ~162 tokens |
+| Dart | 10 | 183 | 60 / 122 | **67.0%** | 53.7% | 90% | 0.12 ms | 0.03 ms | 0.25 s / 0.25 s | 9/9 | ~188 tokens |
+| Flutter | 10 | 504 | 63 / 163 | **87.5%** | 81.1% | 100% | 0.06 ms | 0.04 ms | – | not run | ~255 tokens |
+| OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 0.08 ms | 0.03 ms | – | not run | ~124 tokens |
+| Google Apps Script | 12 | 356 | 62 / 174 | **82.5%** | 72.7% | 92% | 0.07 ms | 0.03 ms | – | not run | ~625 tokens |
 
 Measured 2026-12-30 on Linux x86_64, 4 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and C# and Kotlin cache their own builds. Go's cold run includes compiling its standard library on a new machine. JavaScript and TypeScript use bun when installed. Languages marked "not run" have no run times here; ABL needs a licensed OpenEdge, and the plugin never starts Flutter and Apps Script templates.
 <!-- BENCH:END -->
@@ -409,13 +409,14 @@ How to read it:
 - ✅ Repeated, common scripts: data checks, fetches, file chores, scaffolds, and anything you run again and again (auto-learned).
 - ✅ Teams: share a template folder, and every repeated task costs a few tokens.
 - ❌ One-line commands, or code that is mostly custom logic. Claude still has to write that.
-- The eight tool definitions cost about 760 **input** tokens per session. Input tokens are cheaper than output tokens and usually cached, so a few uses per session cover that cost.
+- The eight tool definitions cost about 780 **input** tokens per session. Input tokens are cheaper than output tokens and usually cached, so a few uses per session cover that cost.
 
 ## Safety
 
 `shortkey_run` writes and **executes code on your machine** with your user permissions.
 Claude Code asks before each MCP tool call unless you allow it. A learned template also needs your approval before its first use, even if you allowed the tool. Review templates from other people before adding them.
-Rename templates default to dry runs, and servers and apps are never started automatically.
+Rename templates default to dry runs, and servers and apps are never started automatically. Server templates listen only on your own computer (127.0.0.1).
+An existing `out` file is replaced only with `overwrite`, or when it is that template's own output with nothing but values changed.
 
 ## Contributing
 

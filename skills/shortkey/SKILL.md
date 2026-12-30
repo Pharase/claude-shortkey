@@ -37,5 +37,6 @@ Rules
   then tell them to `clasp push` and run the entry function the result names (see docs/apps-script.md).
 - Results marked `untested` (Dart, Flutter, ABL, Apps Script): mention that to the user, and check the output.
 - Rename templates default to dry runs; ask the user before setting `apply=1`.
+- "already exists, nothing was written": pick another `out`. Use `overwrite` only if the user wants that file replaced.
 - Pass `cwd` when the user's files are not in the server's working folder.
 - Skip shortkey for one-line commands or code that is mostly custom logic: it saves nothing there.

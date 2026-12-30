@@ -41,7 +41,7 @@ int main() {
     sockaddr_in a{};
     a.sin_family = AF_INET;
     a.sin_port = htons(static_cast<unsigned short>(port));
-    a.sin_addr.s_addr = INADDR_ANY;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     if (bind(srv, reinterpret_cast<sockaddr *>(&a), sizeof a) || listen(srv, 16)) { perror("bind/listen"); return 1; }
     std::cout << "listening on http://localhost:" << port << " (GET /health, GET/POST " << resource << ")" << std::endl;
     for (;;) {
