@@ -674,13 +674,19 @@ def handle_hook(data):
         path = t if t.is_absolute() else cwd / t
         sp = str(path).replace("\\", "/")
         lang = EXT_LANG.get(path.suffix.lower())
-        if not lang or any(d in sp for d in SKIP_DIRS):
+        real = str(path.resolve()).replace("\\", "/")        # a link must not lead into a skipped folder
+        if not lang or any(d in sp or d in real for d in SKIP_DIRS):
             continue
         try:
+            if path.stat().st_size > MAX_CHARS * 4:         # UTF-8: at most 4 bytes per character
+                continue
             code = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
         parsed = split_literals(code, lang)
+        if looks_secret(code, *parsed):                     # neither stored nor repeated to Claude
+            log("skip (looks like it holds a secret):", sp)
+            continue
         hit = None
         try:
             hit = load_fp_index().get(fingerprint(code, lang))
@@ -747,22 +753,21 @@ NOTICE = ("Shortkey Code auto-learning is on: it reads code files that Claude wr
 
 
 def first_run_notice():
-    """The text to show the user once, before anything is recorded; None afterwards or when learning is off."""
+    """Tell the user once, before anything is recorded. True if the notice was shown now."""
     marker = _home() / "learn" / "notice_shown"
     if os.environ.get("SHORTKEY_LEARN", "1") == "0" or marker.exists():
-        return None
+        return False
+    print(json.dumps({"systemMessage": NOTICE.format(home=_home())}), flush=True)
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.touch()
-    return NOTICE.format(home=_home())
+    marker.touch()                         # only after the notice was printed
+    return True
 
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
             data = json.load(sys.stdin.buffer)
-            notice = first_run_notice()
-            if notice:                     # tell the user first; learning starts with the next event
-                print(json.dumps({"systemMessage": notice}))
+            if first_run_notice():         # learning starts with the next event
                 sys.exit(0)
             learned, notes = handle_hook(data)
             if learned:

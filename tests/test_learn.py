@@ -157,7 +157,9 @@ class LearnTest(unittest.TestCase):
         if os.name == "nt":                                         # Claude Code uses Git Bash; PATH may have WSL's bash first
             core = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
             bash = str(Path(core).parents[2] / "bin" / "bash.exe")     # <Git>/mingw64/libexec/git-core
-        p = subprocess.run([bash, "-c", cmd.replace("${CLAUDE_PLUGIN_ROOT}", ROOT.as_posix())], env=self.env,
+        run = self.work / "run.sh"                                  # a file: Python and Git Bash quote "-c" differently
+        run.write_text(cmd.replace("${CLAUDE_PLUGIN_ROOT}", ROOT.as_posix()))
+        p = subprocess.run([bash, run.as_posix()], env=self.env,
                            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(self.work)}),
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -245,6 +247,26 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
         text = db.read_text() if db.exists() else ""
         for needle in ("sk-xxxx", "eyJxxxx", "YOUR_PASSWORD"):
             self.assertNotIn(needle, text)
+
+    def test_secret_in_code_that_matches_a_template_is_not_repeated(self):
+        import shortkey
+        tpl = shortkey.load_templates()["py-word-freq"]
+        for path, noted in (("notes.txt", True), ("https://user:YOUR_PASSWORD@localhost/x", False)):
+            code, _ = shortkey.render(tpl, {"path": path})
+            out = self.write_event("wf.py", code)
+            self.assertEqual("matches template" in out, noted, out)
+            self.assertNotIn("YOUR_PASSWORD", out)
+
+    def test_link_into_a_skipped_folder_is_not_learned(self):
+        real = self.work / "node_modules" / "pkg"
+        real.mkdir(parents=True)
+        (real / "x.py").write_text(script())
+        try:
+            (self.work / "x.py").symlink_to(real / "x.py")
+        except OSError:
+            self.skipTest("no permission to create links")
+        self.hook({"tool_name": "Bash", "tool_input": {"command": "python3 x.py"}, "cwd": str(self.work)})
+        self.assertEqual(learn.list_learned(), "nothing observed yet")
 
     def test_syntax_invalid_code_is_not_learned(self):
         bad = script().replace("for line in f:", "for line in f")      # missing colon

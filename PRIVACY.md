@@ -22,7 +22,7 @@ Everything is stored in `~/.claude-shortkey/` (or the folder set in `SHORTKEY_HO
 
 Programs made from templates are written to `shortkey_out/` in your project, or to the path Claude chooses.
 
-**Not recorded:** files under 5 lines or over 20,000 characters, files that are not in a supported language, files in folders such as `.git`, `node_modules`, `venv`, `dist` and `build`, and code that looks like it contains a password, key or token. That last check looks for known patterns, so **it can miss a secret**. Don't keep secrets in code.
+**Not recorded:** files under 5 lines or over 20,000 characters, files run in a way the hook does not recognize, files that are not in a supported language, files in folders such as `.git`, `node_modules`, `venv`, `dist` and `build`, and code that looks like it contains a password, key or token. That last check looks for known patterns, so **it can miss a secret**. Don't keep secrets in code.
 
 There is no automatic expiry: the data stays until you delete it.
 
@@ -46,7 +46,7 @@ The plugin never reads API keys from your environment.
   ```
 - **See what was recorded:** ask Claude to run `shortkey_learn list`, or open the files above.
 - **Delete one item:** ask Claude to run `shortkey_learn forget <id>`. Only a fingerprint is kept, so the same code is not learned again.
-- **Delete everything:** delete the `~/.claude-shortkey/` folder. This also deletes templates you saved. To delete only the learning records, delete its `learn/` folder.
+- **Delete everything:** delete the `~/.claude-shortkey/` folder. This also deletes templates you saved. To delete only what was learned, delete its `learn/` folder and the files named `templates/auto-*.tpl`. Claude Code then shows the first-run notice again.
 
 Uninstalling the plugin does not delete this folder.
 
