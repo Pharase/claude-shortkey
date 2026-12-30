@@ -41,6 +41,8 @@ class LearnTest(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
         self.work = Path(tempfile.mkdtemp())
+        (self.home / "learn").mkdir()
+        (self.home / "learn" / "notice_shown").touch()
         self.env = dict(os.environ, SHORTKEY_HOME=str(self.home), SHORTKEY_LEARN_MIN="3")
         self._old = os.environ.get("SHORTKEY_HOME")
         os.environ["SHORTKEY_HOME"] = str(self.home)
@@ -130,6 +132,36 @@ class LearnTest(unittest.TestCase):
         bad, good = map(json.loads, p.stdout.splitlines())
         self.assertEqual(bad["error"]["code"], -32700)
         self.assertIn("สวัสดี", good["result"]["content"][0]["text"])
+
+    def test_user_is_told_once_before_anything_is_recorded(self):
+        (self.home / "learn" / "notice_shown").unlink()
+        self.env["SHORTKEY_LEARN"] = "0"
+        self.assertEqual(self.write_event("a/count_hits.py", script()), "")
+        self.env["SHORTKEY_LEARN"] = "1"
+        msg = json.loads(self.write_event("a/count_hits.py", script()))["systemMessage"]
+        self.assertIn("SHORTKEY_LEARN=0", msg)
+        self.assertFalse((self.home / "learn" / "observed.json").exists())
+        self.assertEqual(self.write_event("a/count_hits.py", script()), "")
+        self.assertTrue((self.home / "learn" / "observed.json").exists())
+
+    def test_plugin_hook_command_skips_a_broken_python3(self):
+        cmd = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
+        fake = self.work / "bin" / "python3"
+        fake.parent.mkdir()
+        fake.write_bytes(b"#!/bin/sh\nexit 49\n")                     # like the Microsoft Store link
+        fake.chmod(0o755)
+        f = self.work / "count_hits.py"
+        f.write_text(script(), encoding="utf-8")
+        self.env["PATH"] = os.pathsep.join([str(fake.parent), str(Path(sys.executable).parent), self.env["PATH"]])
+        bash = shutil.which("bash")
+        if os.name == "nt":                                         # Claude Code uses Git Bash; PATH may have WSL's bash first
+            core = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
+            bash = str(Path(core).parents[2] / "bin" / "bash.exe")     # <Git>/mingw64/libexec/git-core
+        p = subprocess.run([bash, "-c", cmd.replace("${CLAUDE_PLUGIN_ROOT}", ROOT.as_posix())], env=self.env,
+                           input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(self.work)}),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("count_hits", learn.list_learned())
 
     def test_edit_run_loop_on_one_file_is_one_occasion(self):
         for i in range(6):   # Claude writes, edits and runs the same file in one session

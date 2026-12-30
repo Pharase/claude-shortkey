@@ -1,3 +1,4 @@
 # start.cmd is stored with CRLF for cmd.exe and never converted; start needs LF for sh
 *.cmd -text
 server/start text eol=lf
+server/learn-hook text eol=lf

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs the learning hook with the first Python that works (python3 can be missing or a Store link on Windows).
+# learn.py exits 0 once it has read the event, so a broken Python just moves on to the next one.
+dir=$(dirname "$0")
+python3 -S "$dir/learn.py" hook 2>/dev/null && exit 0
+IFS='
+'
+for p in $(which -a python3 python py 2>/dev/null); do
+  "$p" -S "$dir/learn.py" hook 2>/dev/null && exit 0
+done
+exit 0

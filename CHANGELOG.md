@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- **Auto-learning is built in again and on by default.** It stores code only on your computer and makes no network requests.
+  Claude Code shows a notice the first time, before anything is recorded. `SHORTKEY_LEARN=0` turns it off.
+  If you added the hook to your own settings for 0.5, remove it there.
+- The hook works on Windows without `python3` (it needs Git Bash).
+- New: [PRIVACY.md](PRIVACY.md) lists what is stored, what can leave your computer, and how to delete it.
+- The plugin is distributed from its GitHub marketplace only.
+
 ## 0.5.1
 
 - `server/start.cmd` is stored with Windows line endings, so installed files are identical to the checked ones.

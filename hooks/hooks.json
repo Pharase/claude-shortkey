@@ -1,0 +1,17 @@
+{
+  "description": "Shortkey Code: learn templates from code that Claude writes or runs often. Everything stays on this computer (see PRIVACY.md); SHORTKEY_LEARN=0 turns it off.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/server/learn-hook\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

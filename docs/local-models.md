@@ -5,7 +5,7 @@ standard MCP server. Any MCP client can use the same folder. A practical split:
 
 | Role | Tool | What it does |
 |---|---|---|
-| **Teacher** | Claude Code with the plugin | Writes new code; `shortkey_save` keeps good templates; the optional [learning hook](../README.md#auto-learning-optional) turns repeated code into templates |
+| **Teacher** | Claude Code with the plugin | Writes new code; the learning hook turns repeated code into templates; `shortkey_save` keeps good one-offs |
 | **Fast executor** | A local model (e.g. `qwen2.5-coder:7b` in Ollama) through an MCP client such as Continue | Finds templates and fills in values; writes only the `body` of a universal skeleton when nothing fits |
 
 Both point at the same `SHORTKEY_HOME`, so whatever Claude Code learns today, the local model can run

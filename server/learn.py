@@ -2,7 +2,7 @@
 """
 Auto-learning: turn code that Claude writes or runs often into shortkey templates.
 
-Optional: the plugin ships no hook. Users can add this as a PostToolUse hook in their own settings (see README):
+Claude Code calls this as a PostToolUse hook (hooks/hooks.json, through server/learn-hook):
     python3 -S learn.py hook      < hook JSON on stdin
 
 For each code file written, edited or run:
@@ -741,10 +741,30 @@ def promote(key):
     return "not written: " + ("syntax check failed" if e.get("invalid") else "the code contains {{...}}")
 
 
+NOTICE = ("Shortkey Code auto-learning is on: it reads code files that Claude writes, edits or runs and stores them in {home} "
+          "on this computer. It does not upload them; Claude can see templates made from them. To turn it off, set "
+          "SHORTKEY_LEARN=0 (details: PRIVACY.md).")
+
+
+def first_run_notice():
+    """The text to show the user once, before anything is recorded; None afterwards or when learning is off."""
+    marker = _home() / "learn" / "notice_shown"
+    if os.environ.get("SHORTKEY_LEARN", "1") == "0" or marker.exists():
+        return None
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    return NOTICE.format(home=_home())
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
-            learned, notes = handle_hook(json.load(sys.stdin.buffer))
+            data = json.load(sys.stdin.buffer)
+            notice = first_run_notice()
+            if notice:                     # tell the user first; learning starts with the next event
+                print(json.dumps({"systemMessage": notice}))
+                sys.exit(0)
+            learned, notes = handle_hook(data)
             if learned:
                 log("learned", learned)
             if notes:  # shown to Claude as extra context after the tool call
