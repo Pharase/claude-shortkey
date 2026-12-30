@@ -18,7 +18,7 @@ the template, writes the file, runs it, and returns a short, trimmed result.
                                           server: writes + runs the file, returns ≤2000 chars of output
 ```
 
-Across all 166 templates, Claude writes **73% fewer output tokens per use**, and total token cost is **62% lower**.
+Across all 178 templates, Claude writes **74% fewer output tokens per use**, and total token cost is **64% lower**.
 Savings range from 39% for short Bash scripts to 88% for Flutter screens: the longer the boilerplate, the bigger the saving.
 See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see your own totals.
 
@@ -39,33 +39,42 @@ Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all w
 
 ### Claude Code (terminal)
 
-```text
-/plugin marketplace add Pharase/claude-shortkey
-/plugin install shortkey-code@skc
+Run these in your normal terminal (PowerShell, bash or zsh), then restart Claude Code:
+
+```bash
+claude plugin marketplace add Pharase/claude-shortkey
+claude plugin install shortkey-code@skc
 ```
 
-Then restart Claude Code.
+To update later:
+
+```bash
+claude plugin marketplace update skc
+claude plugin update shortkey-code@skc
+```
 
 ### Updating from `skc`
 
 The plugin was called `skc` before 0.5.0. Update the marketplace, install it under its new name, then restart Claude Code:
 
-```
-/plugin marketplace update skc
-/plugin install shortkey-code@skc
+```bash
+claude plugin marketplace update skc
+claude plugin install shortkey-code@skc
 ```
 
-If `/plugin` still lists `skc`, uninstall it there. Your templates and stats in `~/.claude-shortkey/` are kept.
+If `claude plugin list` still shows `skc@skc`, run `claude plugin uninstall skc@skc`. Your templates and stats in `~/.claude-shortkey/` are kept.
 The slash command is now `/shortkey-code:sk`.
 
 ### VS Code (Claude Code extension)
 
-Install the **Claude Code** extension, type the same two commands in its prompt box, then reload the window.
-Or open this link to go straight to the install dialog:
+Install the **Claude Code** extension, then open this link to go straight to the install dialog:
 
 ```text
 vscode://anthropic.claude-code/install-plugin?plugin=shortkey-code&marketplace=Pharase/claude-shortkey
 ```
+
+Or type `/plugin` on its own in the Claude Code panel, add the marketplace `Pharase/claude-shortkey`, and install `shortkey-code`.
+Longer commands such as `/plugin install …` do not work in the panel. Reload the window afterwards.
 
 ### Claude Desktop
 
@@ -191,7 +200,7 @@ the install command for your platform. `--json` for scripts, `--strict` to fail 
 - **Everything stays in memory.** Templates, their parsed metadata, trace patterns, the search index and usage stats are loaded once per server process. Changes are noticed with a few `stat` calls, at most every 2 seconds (`SHORTKEY_RELOAD_SECONDS`); nothing is re-read unless a file changed.
 - **Compiled programs are cached.** Rust, C, C++ and Java builds are stored in `~/.claude-shortkey/bin_cache/`, keyed by SHA-256 of the source, compiler and flags. A warm run skips the compiler entirely; the cache keeps the 200 most recently used builds (`SHORTKEY_BIN_CACHE_MAX`).
 - **Fast JavaScript and TypeScript.** shortkey uses `bun`, then `deno`, then `node` / `tsx`, whichever is installed first. Force one with `SHORTKEY_JS_RUNTIME=node`.
-- **A light hook.** The learning hook starts Python with `-S`, recognizes known templates by one lookup in a precomputed fingerprint table, and does about 2 ms of work per file.
+- **A light hook.** The learning hook starts Python with `-S`, recognizes known templates by one lookup in a precomputed fingerprint table, and does about 1 ms of work per file.
 
 ## Families, trace and conversion
 
@@ -338,49 +347,50 @@ Setup, a Continue config example and rules for small models: [docs/local-models.
 `python3 benchmarks/run.py --update-readme` regenerates this table. Full numbers are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) and `benchmarks/results.json`.
 
 <!-- BENCH:START -->
-**v0.2.0 → v0.3.0** (same machine, same script: `benchmarks/overhead.py`; medians)
+**v0.2.0 → v0.6.1** (same machine, same script: `benchmarks/overhead.py`; medians)
 
 | Measure | Before | After | Change |
 |---|---|---|---|
-| Search (`shortkey_find`) | 0.68 ms | 0.10 ms | 7× faster |
-| Fill and write a template | 5.76 ms | 0.50 ms | 12× faster |
-| Trace code to its template | 6.740 ms | 0.027 ms | 250× faster |
-| Hook work per file (in-process) | 9.41 ms | 1.37 ms | 7× faster |
-| Hook end to end (incl. Python start-up) | 87 ms | 43 ms | 2× faster |
-| Rust warm run (binary cache) | 440 ms | 2 ms | 220× faster |
-| C warm run (binary cache) | 91 ms | 6 ms | 15× faster |
-| C++ warm run (binary cache) | 841 ms | 3 ms | 280× faster |
-| Java warm run (binary cache) | 807 ms | 84 ms | 10× faster |
-| JavaScript warm run (bun when installed) | 38 ms | 9 ms | 4× faster |
-| TypeScript warm run (bun when installed) | 150 ms | 7 ms | 21× faster |
+| Search (`shortkey_find`) | 0.83 ms | 0.06 ms | 13× faster |
+| Fill and write a template | 5.28 ms | 0.39 ms | 14× faster |
+| Trace code to its template | 5.791 ms | 0.014 ms | 414× faster |
+| Hook work per file (in-process) | 6.23 ms | 1.00 ms | 6× faster |
+| Hook end to end (incl. Python start-up) | 63 ms | 33 ms | 2× faster |
+| Rust warm run (binary cache) | 238 ms | 2 ms | 119× faster |
+| C warm run (binary cache) | 67 ms | 4 ms | 17× faster |
+| C++ warm run (binary cache) | 536 ms | 2 ms | 268× faster |
+| Java warm run (binary cache) | 470 ms | 75 ms | 6× faster |
+| JavaScript warm run (bun when installed) | 29 ms | 6 ms | 5× faster |
+| TypeScript warm run (bun when installed) | 109 ms | 6 ms | 18× faster |
 
-Token savings: 73.3% → 73.4% fewer output tokens, 62.4% → 62.7% lower token cost (tool definitions: ~758 → ~758 input tokens).
+Token savings: 73.3% → 74.4% fewer output tokens, 62.4% → 63.7% lower token cost (tool definitions: ~758 → ~761 input tokens).
 
-**All 166 templates: Claude writes 73.4% fewer output tokens; total token cost is 62.7% lower** (5:1 output:input price). Fixed cost: the tool definitions add ~758 input tokens per session.
+**All 178 templates: Claude writes 74.4% fewer output tokens; total token cost is 63.7% lower** (5:1 output:input price). Fixed cost: the tool definitions add ~761 input tokens per session.
 
 | Language | Templates | Hand-written code (tokens) | With shortkey: written / read | Output tokens saved | Cost saved | Search top-1 | Search | Trace | Run cold / warm | Runs OK | Universal skeleton saves |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Python | 10 | 191 | 60 / 125 | **68.5%** | 55.4% | 100% | 0.09 ms | 0.02 ms | 0.03 s / 0.03 s | 9/9 | ~190 tokens |
-| JavaScript | 3 | 166 | 61 / 115 | **63.5%** | 49.7% | 100% | 0.09 ms | 0.03 ms | 0.01 s / 0.01 s | 2/2 | ~158 tokens |
-| TypeScript | 10 | 146 | 61 / 126 | **57.9%** | 40.7% | 90% | 0.09 ms | 0.02 ms | 0.01 s / 0.01 s | 9/9 | ~175 tokens |
-| Bash | 2 | 122 | 58 / 94 | **52.5%** | 37.0% | 100% | 0.07 ms | 0.04 ms | 0.01 s / 0.01 s | 2/2 | ~112 tokens |
-| Go | 1 | 110 | 60 / 74 | **45.5%** | 32.0% | 100% | 0.04 ms | 0.02 ms | 0.5 s / 0.11 s | 1/1 | ~182 tokens |
-| Ruby | 10 | 120 | 60 / 120 | **50.0%** | 30.0% | 90% | 0.08 ms | 0.02 ms | 0.06 s / 0.06 s | 9/9 | ~140 tokens |
-| PHP | 10 | 133 | 60 / 118 | **55.0%** | 37.2% | 90% | 0.07 ms | 0.04 ms | 0.02 s / 0.02 s | 9/9 | ~181 tokens |
-| Rust | 10 | 274 | 58 / 113 | **78.7%** | 70.4% | 80% | 0.14 ms | 0.04 ms | 0.4 s / 0.0 s | 9/9 | ~208 tokens |
-| Java | 10 | 258 | 60 / 114 | **76.9%** | 68.1% | 90% | 0.08 ms | 0.06 ms | 0.89 s / 0.1 s | 9/9 | ~242 tokens |
-| C# | 10 | 169 | 60 / 119 | **64.4%** | 50.3% | 90% | 0.13 ms | 0.04 ms | 0.48 s / 0.44 s | 9/9 | ~170 tokens |
-| C | 10 | 391 | 59 / 114 | **85.0%** | 79.1% | 80% | 0.12 ms | 0.04 ms | 0.07 s / 0.0 s | 9/9 | ~234 tokens |
-| C++ | 10 | 343 | 59 / 114 | **82.7%** | 76.0% | 80% | 0.07 ms | 0.04 ms | 0.86 s / 0.0 s | 9/9 | ~267 tokens |
-| PowerShell | 10 | 145 | 61 / 126 | **57.7%** | 40.3% | 90% | 0.09 ms | 0.02 ms | 0.5 s / 0.45 s | 9/9 | ~173 tokens |
-| R | 10 | 105 | 59 / 118 | **44.1%** | 21.7% | 90% | 0.11 ms | 0.02 ms | 0.17 s / 0.17 s | 10/10 | ~158 tokens |
-| Lua | 10 | 191 | 60 / 102 | **68.8%** | 58.1% | 100% | 0.1 ms | 0.06 ms | 0.0 s / 0.0 s | 10/10 | ~178 tokens |
-| Kotlin | 10 | 158 | 60 / 118 | **62.3%** | 47.4% | 90% | 0.11 ms | 0.06 ms | 4.54 s / 1.23 s | 9/9 | ~162 tokens |
-| Dart | 10 | 184 | 60 / 122 | **67.1%** | 53.8% | 90% | 0.15 ms | 0.06 ms | – | not run | ~188 tokens |
-| Flutter | 10 | 504 | 63 / 163 | **87.6%** | 81.1% | 100% | 0.06 ms | 0.04 ms | – | not run | ~256 tokens |
-| OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 0.07 ms | 0.03 ms | – | not run | ~124 tokens |
+| Python | 10 | 191 | 60 / 125 | **68.5%** | 55.4% | 100% | 0.06 ms | 0.02 ms | 0.02 s / 0.02 s | 9/9 | ~190 tokens |
+| JavaScript | 3 | 166 | 61 / 115 | **63.5%** | 49.7% | 100% | 0.04 ms | 0.02 ms | 0.01 s / 0.01 s | 2/2 | ~158 tokens |
+| TypeScript | 10 | 146 | 61 / 126 | **57.9%** | 40.7% | 90% | 0.07 ms | 0.02 ms | 0.01 s / 0.01 s | 9/9 | ~175 tokens |
+| Bash | 2 | 122 | 58 / 94 | **52.5%** | 37.0% | 100% | 0.05 ms | 0.04 ms | 0.02 s / 0.01 s | 2/2 | ~112 tokens |
+| Go | 1 | 110 | 60 / 74 | **45.5%** | 32.0% | 100% | 0.04 ms | 0.03 ms | 8.68 s / 0.06 s | 1/1 | ~182 tokens |
+| Ruby | 10 | 120 | 60 / 120 | **50.0%** | 30.0% | 90% | 0.06 ms | 0.02 ms | 0.06 s / 0.04 s | 9/9 | ~140 tokens |
+| PHP | 10 | 133 | 60 / 118 | **55.0%** | 37.2% | 90% | 0.07 ms | 0.02 ms | 0.04 s / 0.04 s | 9/9 | ~181 tokens |
+| Rust | 10 | 274 | 58 / 113 | **78.7%** | 70.4% | 80% | 0.05 ms | 0.02 ms | 0.23 s / 0.0 s | 9/9 | ~208 tokens |
+| Java | 10 | 258 | 60 / 114 | **76.9%** | 68.1% | 90% | 0.05 ms | 0.02 ms | 0.52 s / 0.06 s | 9/9 | ~242 tokens |
+| C# | 10 | 169 | 60 / 119 | **64.4%** | 50.3% | 90% | 0.06 ms | 0.02 ms | 0.61 s / 0.59 s | 9/9 | ~170 tokens |
+| C | 10 | 391 | 59 / 114 | **85.0%** | 79.1% | 80% | 0.05 ms | 0.03 ms | 0.06 s / 0.0 s | 9/9 | ~234 tokens |
+| C++ | 10 | 343 | 59 / 114 | **82.7%** | 76.0% | 80% | 0.05 ms | 0.02 ms | 0.54 s / 0.0 s | 9/9 | ~267 tokens |
+| PowerShell | 10 | 145 | 61 / 126 | **57.7%** | 40.3% | 90% | 0.06 ms | 0.02 ms | 0.57 s / 0.55 s | 9/9 | ~173 tokens |
+| R | 10 | 105 | 59 / 118 | **44.1%** | 21.7% | 90% | 0.07 ms | 0.02 ms | 0.11 s / 0.11 s | 10/10 | ~158 tokens |
+| Lua | 10 | 191 | 60 / 102 | **68.8%** | 58.1% | 100% | 0.04 ms | 0.03 ms | 0.0 s / 0.0 s | 10/10 | ~178 tokens |
+| Kotlin | 10 | 158 | 60 / 118 | **62.3%** | 47.4% | 90% | 0.05 ms | 0.02 ms | 3.04 s / 1.07 s | 9/9 | ~162 tokens |
+| Dart | 10 | 183 | 60 / 122 | **67.0%** | 53.6% | 90% | 0.06 ms | 0.02 ms | 0.2 s / 0.19 s | 9/9 | ~188 tokens |
+| Flutter | 10 | 504 | 63 / 163 | **87.5%** | 81.1% | 100% | 0.03 ms | 0.03 ms | – | not run | ~255 tokens |
+| OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 0.05 ms | 0.02 ms | – | not run | ~124 tokens |
+| Google Apps Script | 12 | 356 | 62 / 174 | **82.5%** | 72.7% | 92% | 0.04 ms | 0.02 ms | – | not run | ~625 tokens |
 
-Measured 2026-12-21 on Linux x86_64, 2 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and C# and Kotlin cache their own builds. JavaScript and TypeScript use bun when installed. Dart was verified in GitHub CI; Flutter and ABL were not run.
+Measured 2026-12-30 on Linux x86_64, 4 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and C# and Kotlin cache their own builds. Go's cold run includes compiling its standard library on a new machine. JavaScript and TypeScript use bun when installed. Languages marked "not run" have no run times here; Flutter, ABL and Apps Script templates are never started by the plugin.
 <!-- BENCH:END -->
 
 How to read it:
