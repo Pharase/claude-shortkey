@@ -1,0 +1,3 @@
+# start.cmd needs CRLF for cmd.exe, start needs LF for sh
+*.cmd text eol=crlf
+server/start text eol=lf

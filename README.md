@@ -1,6 +1,6 @@
 # SKC (Shortkey Code)
 
-`v0.4.0` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
+`v0.4.1` · [Changelog](CHANGELOG.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
@@ -35,7 +35,7 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 
 ## Install
 
-Needs Python 3.9 or newer on PATH.
+Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all work; the plugin starts the first one that runs.
 
 ### Claude Code (terminal)
 
@@ -120,7 +120,7 @@ plus **json-query**, or **dir-tree** / **file-stats** where the standard library
 
 | Language | Prefix | Runs with | Extras | Tested here |
 |---|---|---|---|---|
-| Python | `py-` | `python3` | sqlite-query, json-query | ✅ |
+| Python | `py-` | the Python that runs the plugin | sqlite-query, json-query | ✅ |
 | JavaScript | `js-` | `bun`, `deno` or `node` | | ✅ (all four runtimes) |
 | TypeScript | `ts-` | `bun`, `deno`, `tsx` or `npx tsx` | json-query | ✅ (all four runtimes) |
 | Bash | `sh-` | `bash` | backup-dir, find-large | ✅ |

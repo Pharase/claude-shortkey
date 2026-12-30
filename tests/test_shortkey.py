@@ -216,6 +216,24 @@ class ShortkeyTest(unittest.TestCase):
         self.assertIn("runs:", text)
 
 
+class LauncherTest(unittest.TestCase):
+    def test_launcher_starts_the_server(self):
+        cmd = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["shortkey"]["command"]
+        exe = cmd.replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT))
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        env = dict(os.environ, SHORTKEY_HOME=str(tmp / "home"))
+        if os.name == "nt":
+            exe += ".cmd"
+            (tmp / "python3.bat").write_text("@exit /b 9009\n")     # like the Microsoft Store link
+            env["PATH"] = os.pathsep.join([str(tmp), str(Path(sys.executable).parent), os.environ["SystemRoot"] + r"\System32"])
+        else:
+            self.assertTrue(os.access(exe, os.X_OK), "server/start must be executable")
+        p = subprocess.run([exe], input=b'{"jsonrpc": "2.0", "id": 1, "method": "initialize"}\n', capture_output=True,
+                           env=env, timeout=60)
+        self.assertEqual(json.loads(p.stdout)["result"]["serverInfo"]["name"], "skc", p.stderr)
+
+
 class TemplateLibraryTest(unittest.TestCase):
     """Every built-in template must parse, render with defaults, and be valid syntax."""
 

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # lang, label, commands (first found wins), version args, minimum version, install hints
 REQS = [
-    ("python", "Python", ["python3", "python", "py"], ["--version"], (3, 9),
+    ("python", "Python", [sys.executable], ["--version"], (3, 9),
      {"apt": "sudo apt install python3", "brew": "brew install python", "winget": "winget install Python.Python.3.12"}),
     ("javascript", "Node.js (or bun / deno)", ["bun", "deno", "node"], ["--version"], None,
      {"apt": "sudo apt install nodejs", "brew": "brew install node  # or: brew install oven-sh/bun/bun",
@@ -130,6 +130,7 @@ def install_hint(hints):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")     # the check marks crash a piped Windows console otherwise
     rows = check()
     if "--json" in sys.argv:
         print(json.dumps(rows, indent=2))

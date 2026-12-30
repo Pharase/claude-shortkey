@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -46,7 +46,7 @@ LANG_ALIASES = indexer.LANG_ALIASES
 # "a|b" in the program slot = first one installed. A step that is a list of commands
 # = alternatives, first whose program is installed wins (fast runtimes first).
 RUNNERS = {
-    "python": [["python3|python|py", "{file}"]],
+    "python": [[sys.executable, "{file}"]],   # the Python running this server: "python3" may be a Store link on Windows
     "javascript": [[["bun", "{file}"], ["deno", "run", "-A", "{file}"], ["node", "{file}"]]],
     "typescript": [[["bun", "{file}"], ["deno", "run", "-A", "{file}"], ["tsx", "{file}"],
                     ["npx", "--yes", "tsx", "{file}"]]],

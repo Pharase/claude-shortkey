@@ -1,7 +1,7 @@
 {
   "name": "skc",
   "displayName": "SKC (Shortkey Code)",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "SKC (Shortkey Code) saves output tokens: Claude sends a tiny task + language, gets a code template (178 built-in, 20 languages, plus the ones you save), fills only the variables, and the plugin writes and runs the code.",
   "author": {
     "name": "Pharase"
