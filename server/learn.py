@@ -34,6 +34,7 @@ import re
 import sys
 import time
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -110,6 +111,21 @@ SECRET_PATTERNS = re.compile(
 SECRET_ASSIGN = re.compile(
     r"(?i)\b(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|auth[_-]?token"
     r"|client[_-]?secret|session[_-]?id|credential)s?\b[\"']?\s*(?:[:=]|=>|<-)\s*[\"'][^\"'\s]{6,}[\"']")
+
+
+def which(name):
+    """Full path of a program, from PATH only. On Windows shutil.which looks in the current folder first,
+    and that is the open project: an untrusted one could bring its own php.bat."""
+    names = [name]
+    if os.name == "nt" and not os.path.splitext(name)[1]:
+        names = [name + ext for ext in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if ext]
+    for d in os.get_exec_path():
+        d = d.strip('"')
+        for n in names if os.path.isabs(d) else ():
+            p = os.path.join(d, n)
+            if os.path.isfile(p) and os.access(p, os.X_OK):
+                return p
+    return None
 
 
 def log(*a):
@@ -286,9 +302,8 @@ def syntax_ok(code, lang):
         except (SyntaxError, ValueError):
             return False
     if lang == "bash":
-        import shutil
         import subprocess
-        bash = shutil.which("bash")          # full path: plain "bash" can start WSL on Windows
+        bash = which("bash")                 # full path: plain "bash" can start WSL on Windows
         if bash:
             return subprocess.run([bash, "-n"], input=code, text=True, capture_output=True).returncode == 0
         return True
@@ -316,6 +331,30 @@ def _write_json(path, data):
     tmp = path.with_suffix(f".tmp{os.getpid()}")
     tmp.write_text(json.dumps(data))
     os.replace(tmp, path)
+
+
+@contextmanager
+def locked(wait=5.0):
+    """One process at a time changes the learning files. After `wait` seconds it goes on without the lock."""
+    f = _home() / "learn" / "lock"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    end, mine = time.time() + wait, False
+    while not mine and time.time() < end:
+        try:
+            os.close(os.open(f, os.O_CREAT | os.O_EXCL))
+            mine = True
+        except OSError:                      # held by another process (or, on Windows, just being deleted)
+            try:
+                if time.time() - f.stat().st_mtime > 15:       # left behind: a hook is stopped after 10 s
+                    f.unlink()
+            except OSError:
+                pass
+            time.sleep(0.01)
+    try:
+        yield
+    finally:
+        if mine:
+            f.unlink(missing_ok=True)
 
 
 def load_db():
@@ -650,8 +689,11 @@ def observe(path, code, lang=None, now=None, parsed=None):
 
 # ---------------------------------------------------------------- hook input
 
-RUN_CMD = re.compile(r"(?:^|[;&|]\s*|\s)(?:python3?|py|node|bun|deno\s+run(?:\s+-A)?|tsx|bash|sh|zsh|ruby|php|Rscript"
-                     r"|lua(?:5\.\d)?|pwsh|kotlin|dart(?:\s+run)?|go\s+run|java)\s+(?:-\S+\s+)*([^\s;&|<>]+\.[A-Za-z0-9]+)")
+# A script run in a Bash command: `python3 -u "my x.py"`, `/usr/bin/python3.11 x.py`, `./x.py`
+_FILE = r"""(?:"([^"]+\.\w+)"|'([^']+\.\w+)'|([^\s;&|<>"']+\.\w+))"""
+RUN_CMD = re.compile(r"""(?:^|[;&|]\s*|\s)(?:[^\s;&|"']*[/\\])?(?:python(?:3(?:\.\d+)?)?|py|node|bun|deno\s+run(?:\s+-A)?|tsx"""
+                     r"|bash|sh|zsh|ruby|php|Rscript|lua(?:5\.\d)?|pwsh|kotlin|dart(?:\s+run)?|go\s+run|java)(?:\.exe)?"
+                     r"\s+(?:-\S+\s+)*" + _FILE + r"""|(?:^|[;&|]\s*)(\.{0,2}/[^\s;&|<>"']+\.\w+)""")
 
 
 def handle_hook(data):
@@ -666,7 +708,7 @@ def handle_hook(data):
             targets.append(Path(fp))
     elif tool == "Bash":
         for m in RUN_CMD.finditer(inp.get("command", "")):
-            targets.append(Path(m.group(1)))
+            targets.append(Path(next(g for g in m.groups() if g)))
     learned, notes = [], []
     if os.environ.get("SHORTKEY_LEARN", "1") == "0":
         return learned, notes
@@ -767,9 +809,10 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
             data = json.load(sys.stdin.buffer)
-            if first_run_notice():         # learning starts with the next event
-                sys.exit(0)
-            learned, notes = handle_hook(data)
+            with locked():
+                if first_run_notice():     # learning starts with the next event
+                    sys.exit(0)
+                learned, notes = handle_hook(data)
             if learned:
                 log("learned", learned)
             if notes:  # shown to Claude as extra context after the tool call

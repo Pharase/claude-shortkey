@@ -9,14 +9,16 @@ A missing runtime never breaks shortkey: templates for that language are still w
 just not run. Stdlib only.
 """
 import json
+import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "server"))
+from learn import which  # noqa: E402
 
 # lang, label, commands (first found wins), version args, minimum version, install hints
 REQS = [
@@ -72,7 +74,7 @@ def version_of(cmd, args):
     if not args:
         return ""
     try:
-        p = subprocess.run([cmd] + args, capture_output=True, text=True, timeout=60)
+        p = subprocess.run([cmd] + args, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return (p.stdout + p.stderr).strip()
@@ -101,18 +103,18 @@ def check():
     counts = template_counts()
     rows = []
     for lang, label, cmds, vargs, minimum, hints in REQS:
-        found = next((c for c in cmds if shutil.which(c)), None)
+        found = next((c for c in cmds if os.path.isabs(c) or which(c)), None)
         row = {"lang": lang, "label": label, "templates": counts.get(lang, 0), "command": found,
                "version": None, "status": "missing", "hint": hints}
         if found:
-            text = version_of(found, vargs)
+            text = version_of(which(found) or found, vargs)
             ver = parse_version(text)
             row["version"] = ".".join(map(str, ver)) if ver else (text.splitlines()[0][:40] if text else "?")
             if minimum and ver and ver < minimum:
                 row["status"] = f"too old (need {minimum[0]}.{minimum[1]}+)"
             else:
                 row["status"] = "ok"
-            if lang == "java" and not shutil.which("java"):
+            if lang == "java" and not which("java"):
                 row["status"] = "missing java launcher"
             if lang == "typescript" and found == "npx":
                 row["status"] = "ok (npx tsx downloads on first run)"

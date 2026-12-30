@@ -1,6 +1,6 @@
 # Shortkey Code
 
-`v0.6.1` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
+`v0.6.2` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
@@ -35,7 +35,7 @@ See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see you
 
 ## Install
 
-Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all work; the plugin starts the first one that runs.
+Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all work; the plugin starts the first one that runs. Nothing else needs setting up: after the install and a restart it is ready. If Python is missing, Claude Code tells you once. Templates in other languages need that language installed (`python3 scripts/check_runtimes.py` lists them).
 
 ### Claude Code (terminal)
 
@@ -314,6 +314,7 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_TIMEOUT` | `60` | seconds before a run is stopped |
 | `SHORTKEY_MIN_SCORE` | `2.5` | search confidence cutoff |
 | `SHORTKEY_LEARN` / `SHORTKEY_LEARN_MIN` | `1` / `3` | auto-learning on/off; separate occasions needed |
+| `SHORTKEY_DEBUG` | none | set to `1` to see why the hook skipped a file (run `claude --debug`) |
 | `SHORTKEY_LEARN_WINDOW` | `600` | seconds in which repeats of the same file count as one occasion |
 | `SHORTKEY_RELOAD_SECONDS` | `2` | how often the server checks template folders for changes |
 | `SHORTKEY_BIN_CACHE_MAX` | `200` | compiled builds kept in `bin_cache/` |
@@ -347,7 +348,7 @@ Setup, a Continue config example and rules for small models: [docs/local-models.
 `python3 benchmarks/run.py --update-readme` regenerates this table. Full numbers are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) and `benchmarks/results.json`.
 
 <!-- BENCH:START -->
-**v0.2.0 → v0.6.1** (same machine, same script: `benchmarks/overhead.py`; medians)
+**v0.2.0 → v0.6.1** (`benchmarks/overhead.py`, medians). Before: measured 2026-12-30 on Linux x86_64, 4 CPUs. After: measured 2026-12-30 on Linux x86_64, 4 CPUs.
 
 | Measure | Before | After | Change |
 |---|---|---|---|
@@ -390,7 +391,7 @@ Token savings: 73.3% → 74.4% fewer output tokens, 62.4% → 63.7% lower token 
 | OpenEdge ABL | 10 | 347 | 59 / 144 | **82.9%** | 74.6% | 90% | 0.05 ms | 0.02 ms | – | not run | ~124 tokens |
 | Google Apps Script | 12 | 356 | 62 / 174 | **82.5%** | 72.7% | 92% | 0.04 ms | 0.02 ms | – | not run | ~625 tokens |
 
-Measured 2026-12-30 on Linux x86_64, 4 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and C# and Kotlin cache their own builds. Go's cold run includes compiling its standard library on a new machine. JavaScript and TypeScript use bun when installed. Languages marked "not run" have no run times here; Flutter, ABL and Apps Script templates are never started by the plugin.
+Measured 2026-12-30 on Linux x86_64, 4 CPUs, Python 3.13.18. Token counts ≈ characters ÷ 4. Hand-written = the template's full code. With shortkey = a find call plus a run call that changes 2 values (written), and the find reply plus the run header (read). Program output is the same either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and C# and Kotlin cache their own builds. Go's cold run includes compiling its standard library on a new machine. JavaScript and TypeScript use bun when installed. Languages marked "not run" have no run times here; ABL needs a licensed OpenEdge, and the plugin never starts Flutter and Apps Script templates.
 <!-- BENCH:END -->
 
 How to read it:

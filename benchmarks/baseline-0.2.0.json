@@ -337,5 +337,5 @@
       "ts-word-freq": 0.109
     }
   },
-  "overhead_measured": "2026-12-30 on Linux x86_64, 4 CPUs (GitHub Actions), same machine as the current results; median of 3 rounds"
+  "overhead_measured": "2026-12-30 on Linux x86_64, 4 CPUs"
 }
