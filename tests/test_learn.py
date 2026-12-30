@@ -467,8 +467,10 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
             self.skipTest("no permission to create links")
         self.hook({"tool_name": "PowerShell", "tool_input": {"command": "python3 x.py"}, "cwd": str(self.work)})
         self.assertEqual(learn.list_learned(), "nothing observed yet")
+
+    def test_scripts_run_with_the_powershell_tool_are_seen(self):
         (self.work / "y.py").write_text(script())
-        self.hook({"tool_name": "PowerShell", "tool_input": {"command": r"python .\y.py"}, "cwd": str(self.work)})
+        self.hook({"tool_name": "PowerShell", "tool_input": {"command": f"python .{os.sep}y.py"}, "cwd": str(self.work)})
         self.assertEqual(len(learn.load_records()), 1)
 
     def test_syntax_invalid_code_is_not_learned(self):
