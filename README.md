@@ -39,33 +39,42 @@ Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all w
 
 ### Claude Code (terminal)
 
-```text
-/plugin marketplace add Pharase/claude-shortkey
-/plugin install shortkey-code@skc
+Run these in your normal terminal (PowerShell, bash or zsh), then restart Claude Code:
+
+```bash
+claude plugin marketplace add Pharase/claude-shortkey
+claude plugin install shortkey-code@skc
 ```
 
-Then restart Claude Code.
+To update later:
+
+```bash
+claude plugin marketplace update skc
+claude plugin update shortkey-code@skc
+```
 
 ### Updating from `skc`
 
 The plugin was called `skc` before 0.5.0. Update the marketplace, install it under its new name, then restart Claude Code:
 
-```
-/plugin marketplace update skc
-/plugin install shortkey-code@skc
+```bash
+claude plugin marketplace update skc
+claude plugin install shortkey-code@skc
 ```
 
-If `/plugin` still lists `skc`, uninstall it there. Your templates and stats in `~/.claude-shortkey/` are kept.
+If `claude plugin list` still shows `skc@skc`, run `claude plugin uninstall skc@skc`. Your templates and stats in `~/.claude-shortkey/` are kept.
 The slash command is now `/shortkey-code:sk`.
 
 ### VS Code (Claude Code extension)
 
-Install the **Claude Code** extension, type the same two commands in its prompt box, then reload the window.
-Or open this link to go straight to the install dialog:
+Install the **Claude Code** extension, then open this link to go straight to the install dialog:
 
 ```text
 vscode://anthropic.claude-code/install-plugin?plugin=shortkey-code&marketplace=Pharase/claude-shortkey
 ```
+
+Or type `/plugin` on its own in the Claude Code panel, add the marketplace `Pharase/claude-shortkey`, and install `shortkey-code`.
+Longer commands such as `/plugin install …` do not work in the panel. Reload the window afterwards.
 
 ### Claude Desktop
 

@@ -64,10 +64,12 @@ def hook_ms(code, name, n=7):
     f = work / name
     f.write_text(code)
     payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(f)}, "cwd": str(work)})
+    launcher = ROOT / "server" / "learn-hook"            # what Claude Code runs since 0.6.0; a shell script
+    cmd = [str(launcher)] if launcher.exists() and os.name != "nt" else [sys.executable, str(ROOT / "server" / "learn.py"), "hook"]
     ts = []
     for _ in range(n):
         t0 = time.perf_counter()
-        subprocess.run([sys.executable, str(ROOT / "server" / "learn.py"), "hook"], input=payload,
+        subprocess.run(cmd, input=payload,
                        capture_output=True, text=True, env=dict(os.environ))
         ts.append((time.perf_counter() - t0) * 1000)
     shutil.rmtree(work)
