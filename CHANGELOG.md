@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- `server/start.cmd` is stored with Windows line endings, so installed files are identical to the checked ones.
+
 ## 0.5.0
 
 - **New name: `shortkey-code`** (was `skc`), because the plugin directory found `skc` too close to another plugin's name.
