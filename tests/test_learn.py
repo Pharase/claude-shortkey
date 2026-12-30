@@ -128,8 +128,13 @@ class LearnTest(unittest.TestCase):
         self.assertEqual(len(ids), 1)                    # other file names do not make more templates
         tid = ids.pop()
         first = self.templates()[0].read_bytes()
+        import importlib
         import shortkey
+        importlib.reload(shortkey)
+        shortkey.approve(shortkey.load_templates()[tid])
         learn.observe(self.work / "n9.py", script(), "python", now=2e9)
+        shortkey.invalidate_templates()
+        self.assertFalse(shortkey.needs_approval(shortkey.load_templates()[tid]))
         self.assertEqual(self.templates()[0].read_bytes(), first)      # same code again: no new approval
         # left over from before 0.6.4: a second template for the same shape
         (self.home / "templates" / f"auto-other-{tid[-6:]}.tpl").write_bytes(first)
@@ -153,7 +158,7 @@ class LearnTest(unittest.TestCase):
         f = self.home / "approved.json"
         f.write_text('{"a": ')
         self.assertEqual(learn.read_json(f, {}), {})
-        self.assertEqual((self.home / "approved.json.damaged").read_text(), '{"a": ')
+        self.assertEqual([p.read_text() for p in self.home.glob("approved.json.damaged-*")], ['{"a": '])
         f.mkdir()                                        # exists but cannot be read
         with self.assertRaises(OSError):
             learn.read_json(f, {})
@@ -166,10 +171,11 @@ class LearnTest(unittest.TestCase):
     def test_secrets_without_quotes_in_shell_scripts(self):
         def secret(code):
             return learn.looks_secret(code, *learn.split_literals(code, "bash"), "bash")
-        for code in ("export DB_PASSWORD=YOUR_PASSWORD", "API_KEY=YOUR_API_KEY", "x --token=YOUR_TOKEN",
+        for code in ("export DB_PASSWORD=YOUR_PASSWORD", "API_KEY=YOUR_API_KEY", "x --token=YOUR_TOKEN", "x --password YOUR_PASSWORD",
+                     "x --api-key 'YOUR_API_KEY'",
                      "curl -u admin:YOUR_PASSWORD http://x", "curl -H 'X-Api-Key: YOUR_API_KEY' http://x"):
             self.assertTrue(secret(code), code)
-        for code in ("PASSWORD=$1", "TOKEN_FILE=/run/token", "docker run -u 1000:1000 x", "sort -u a:b"):
+        for code in ("PASSWORD=$1", "TOKEN_FILE=/run/token", "docker run -u 1000:1000 x", "sort -u a:b", "x --token $T"):
             self.assertFalse(secret(code), code)
 
     def test_learned_template_keeps_non_ascii_text(self):
@@ -461,6 +467,9 @@ print("saved", len(body), "bytes; serving on", PORT, "after", RETRIES)
             self.skipTest("no permission to create links")
         self.hook({"tool_name": "PowerShell", "tool_input": {"command": "python3 x.py"}, "cwd": str(self.work)})
         self.assertEqual(learn.list_learned(), "nothing observed yet")
+        (self.work / "y.py").write_text(script())
+        self.hook({"tool_name": "PowerShell", "tool_input": {"command": r"python .\y.py"}, "cwd": str(self.work)})
+        self.assertEqual(len(learn.load_records()), 1)
 
     def test_syntax_invalid_code_is_not_learned(self):
         bad = script().replace("for line in f:", "for line in f")      # missing colon

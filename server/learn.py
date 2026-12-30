@@ -119,7 +119,7 @@ SECRET_ASSIGN = re.compile(
 
 # Shell scripts write secrets without quotes: DB_PASSWORD=..., --token=..., curl -u user:pass, X-Api-Key: ...
 SECRET_SHELL = re.compile(
-    r"(?i)(?:(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)s?(?:=|\s*:\s+)"
+    r"(?i)(?:(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)s?(?:=|\s*:\s+|(?<=-password)\s+|(?<=-token)\s+|(?<=-secret)\s+|(?<=-key)\s+)[\"']?"
     r"(?![/~.$])[^\s\"'$`;&|<>()]{6,}"
     r"|\s(?:-u|--user)[\s=]*[\"']?(?!\d+:\d+\b)[^\s\"':$]+:[^\s\"'$]{3,})")
 
@@ -340,7 +340,7 @@ def read_json(path, default):
     except FileNotFoundError:
         return default
     except ValueError:
-        os.replace(path, path.with_name(path.name + ".damaged"))
+        os.replace(path, path.with_name(f"{path.name}.damaged-{time.time_ns()}"))
         log("damaged file set aside:", path)
         return default
 

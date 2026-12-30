@@ -336,7 +336,7 @@ def _text(b):
 
 def _run(argv, cwd, timeout):
     # PWD: Git Bash would take over our C:/ path from it, and tar reads "C:" as a computer name
-    env = {k: v for k, v in os.environ.items() if k != "PWD"}
+    env = {k: v for k, v in os.environ.items() if k != "PWD" or os.name != "nt"}
     p = subprocess.Popen(_exe(argv), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, start_new_session=True)
     try:
@@ -344,7 +344,7 @@ def _run(argv, cwd, timeout):
     except subprocess.TimeoutExpired:
         # stop the programs it started too (go run, npx): they keep the output open, and we would wait for them
         if os.name == "nt":
-            subprocess.run([learn.which("taskkill") or "taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+            subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe"), "/T", "/F", "/PID", str(p.pid)], capture_output=True)
         else:
             os.killpg(p.pid, signal.SIGKILL)
         try:
@@ -579,7 +579,7 @@ def approve_in_terminal(tid):
 
 
 def _made_by(tpl, path):
-    """True if the file is this template's own unedited output, so running it again may replace it."""
+    """True if the file is this template's output (only values may differ), so running it again may replace it."""
     try:
         hit = trace_code(path.read_text(encoding="utf-8"), tpl["lang"], {tpl["id"]: tpl})
     except (OSError, ValueError):

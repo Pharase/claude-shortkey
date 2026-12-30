@@ -6,7 +6,7 @@
 - **Server templates listen only on your own computer** (127.0.0.1), not on the whole network. Change the address in the
   written file if other computers or a container must reach it.
 - **Learned records:** each one now has its own file, so the hook stays fast as they grow. Existing records are moved over;
-  nothing is deleted. A damaged file is set aside as `*.damaged` instead of being overwritten.
+  nothing is deleted. A damaged file is set aside as `*.damaged-<time>` instead of being overwritten.
 - The same code in files with other names makes one learned template, not several, and `forget` removes all of them.
   Seeing unchanged code again no longer asks for approval again (existing learned templates may ask once more).
 - Shell scripts with secrets without quotes (`PASSWORD=...`, `curl -u user:...`) are no longer stored.

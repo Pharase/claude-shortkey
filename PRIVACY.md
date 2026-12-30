@@ -27,7 +27,7 @@ Programs made from templates are written to `shortkey_out/` in your project, or 
 
 **Not recorded:** files under 5 lines or over 20,000 characters, files run in a way the hook does not recognize, files that are not in a supported language, files in folders such as `.git`, `node_modules`, `venv`, `dist` and `build`, and code that looks like it contains a password, key or token. That last check looks for known patterns, so **it can miss a secret**. Don't keep secrets in code.
 
-There is no automatic expiry: the data stays until you delete it. A damaged file is kept next to the new one as `*.damaged`.
+There is no automatic expiry: the data stays until you delete it. A damaged file is kept next to the new one as `*.damaged-<time>`.
 
 ## What can leave your computer
 
