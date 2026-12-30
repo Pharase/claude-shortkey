@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- Two programs that approve different learned templates at the same moment no longer lose one of the approvals.
+- A lock left behind by a crash no longer makes the learning hook miss a record.
+
 ## 0.6.2
 
 - **Security, Windows:** programs such as `php` or `bash` are now looked up only in the PATH folders. Before, a program with
