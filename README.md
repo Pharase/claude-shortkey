@@ -46,6 +46,18 @@ Needs Python 3.9 or newer on PATH. On Windows, `python3`, `python` or `py` all w
 
 Then restart Claude Code.
 
+### Updating from `skc`
+
+The plugin was called `skc` before 0.5.0. Update the marketplace, install it under its new name, then restart Claude Code:
+
+```
+/plugin marketplace update skc
+/plugin install shortkey-code@skc
+```
+
+If `/plugin` still lists `skc`, uninstall it there. Your templates and stats in `~/.claude-shortkey/` are kept.
+The slash command is now `/shortkey-code:sk`.
+
 ### VS Code (Claude Code extension)
 
 Install the **Claude Code** extension, type the same two commands in its prompt box, then reload the window.
