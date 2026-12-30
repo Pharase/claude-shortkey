@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -491,6 +491,68 @@ def t_find(args):
     return "\n".join(lines) + "\n(* = required. Call shortkey_run with id + only the vars you change.)"
 
 
+# ---------------------------------------------------------------- approval of learned templates
+# Learned templates hold code nobody chose to save, so the user (not Claude) approves each one before it first runs.
+
+APPROVED_FILE = HOME / "approved.json"
+
+
+def _tpl_hash(tpl):
+    return hashlib.sha256(json.dumps([tpl["body"], tpl["vars"], tpl["lang"], tpl.get("run"), tpl.get("run_args")]).encode()).hexdigest()
+
+
+def _approvals():
+    try:
+        return json.loads(APPROVED_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def needs_approval(tpl):
+    """True for a learned template whose exact current code the user has not approved."""
+    return tpl["id"].startswith("auto-") and _approvals().get(tpl["id"]) != _tpl_hash(tpl)
+
+
+def approve(tpl):
+    HOME.mkdir(parents=True, exist_ok=True)
+    tmp = APPROVED_FILE.with_suffix(f".tmp{os.getpid()}")
+    tmp.write_text(json.dumps(dict(_approvals(), **{tpl["id"]: _tpl_hash(tpl)})))
+    os.replace(tmp, APPROVED_FILE)
+
+
+def _visible(code):
+    """Code for a prompt: control and invisible characters must not hide or fake anything."""
+    return "".join(c if c.isprintable() or c in "\n\t" else "?" for c in code)
+
+
+def refusal(tpl, code):
+    """None if this template may be used now (asks the user if needed), else the reason for Claude."""
+    if not needs_approval(tpl):
+        return None
+    answer = ask_user(_visible(f"Use the learned template {tpl['id']} for the first time? It was made from code that was "
+                               f"written or run repeatedly on this computer. Its full code:\n\n{code}"))
+    if answer:
+        approve(tpl)
+        return None
+    if answer is None:
+        return (f"not run: {tpl['id']} is a learned template that the user has not approved, and this client cannot ask. "
+                f"Tell the user to review and approve it in their own terminal: "
+                f"python3 {shlex.quote(str(Path(__file__).resolve()))} approve {tpl['id']}")
+    return f"not run: the user did not approve the learned template {tpl['id']}. Do not run this code another way."
+
+
+def approve_in_terminal(tid):
+    tpl = load_templates().get(tid)
+    if not tpl:
+        sys.exit(f"unknown template '{tid}'")
+    if not sys.stdin.isatty():
+        sys.exit("run this in a terminal: approving needs a person")
+    print(_visible(tpl["body"]))
+    if input(f"Allow {tid} to run? [y/N] ").strip().lower() == "y":
+        approve(tpl)
+        print("approved")
+
+
 def t_run(args):
     tpls = load_templates()
     tid = args.get("id") or args.get("template_id")
@@ -509,6 +571,9 @@ def t_run(args):
         note = f"converted {tid} -> {target['id']}" + (f" (no equivalent for: {', '.join(dropped)})" if dropped else "")
         tpl, tid = target, target["id"]
     code, unknown = render(tpl, values)
+    refused = refusal(tpl, code)         # before anything is written or a start command is returned
+    if refused:
+        return refused
 
     cwd = Path(args.get("cwd") or os.getcwd()).expanduser()
     out = args.get("out") or f"shortkey_out/{tid}.{EXT.get(tpl['lang'], 'txt')}"
@@ -1012,13 +1077,42 @@ def send(obj):
     sys.stdout.flush()
 
 
+_SESSION = {"can_ask": False, "request": None, "asked": 0}
+_WAITING = []                            # messages that arrived while the user was being asked
+
+
+def ask_user(message):
+    """Ask through the client's own dialog (MCP elicitation). True / False, or None if the client cannot ask."""
+    if not _SESSION["can_ask"]:
+        return None
+    _SESSION["asked"] += 1
+    ask_id = f"ask-{_SESSION['asked']}"
+    send({"jsonrpc": "2.0", "id": ask_id, "method": "elicitation/create",
+          "params": {"message": message, "requestedSchema": {"type": "object", "properties": {}}}})
+    for m in _INBOX:
+        if m.get("id") == ask_id and "method" not in m:
+            return (m.get("result") or {}).get("action") == "accept"
+        if m.get("method") == "notifications/cancelled":
+            cancelled = (m.get("params") or {}).get("requestId")
+            if cancelled == _SESSION["request"]:
+                return False             # the user stopped the tool call
+            _WAITING[:] = [w for w in _WAITING if w.get("id") != cancelled]
+        elif m.get("method") == "ping":
+            handle(m)
+        else:
+            _WAITING.append(m)
+    return False
+
+
 def handle(msg):
     mid = msg.get("id")
     method = msg.get("method")
     params = msg.get("params") or {}
-    if mid is None:  # notification: no reply
+    if mid is None or method is None:  # notification, or a late answer to a cancelled question: no reply
         return
     if method == "initialize":
+        asks = (params.get("capabilities") or {}).get("elicitation")
+        _SESSION["can_ask"] = asks is not None and (not asks or "form" in asks)      # {} means form
         result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
                   "capabilities": {"tools": {"listChanged": False}},
                   "serverInfo": {"name": "shortkey-code", "version": VERSION}}
@@ -1031,6 +1125,7 @@ def handle(msg):
         if not tool:
             send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"unknown tool {params.get('name')}"}})
             return
+        _SESSION["request"] = mid
         try:
             text, err = tool["fn"](params.get("arguments") or {}), False
         except Exception as e:
@@ -1044,8 +1139,7 @@ def handle(msg):
     send({"jsonrpc": "2.0", "id": mid, "result": result})
 
 
-def main():
-    log(f"v{VERSION} ready; {len(load_templates())} templates")
+def read_messages():
     for line in sys.stdin.buffer:        # bytes: MCP is UTF-8, the Windows default is not
         line = line.strip()
         if not line:
@@ -1055,7 +1149,20 @@ def main():
         except ValueError:               # bad JSON or bad UTF-8
             send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
             continue
-        for m in (msg if isinstance(msg, list) else [msg]):
+        yield from (msg if isinstance(msg, list) else [msg])
+
+
+_INBOX = read_messages()                 # one reader for main() and ask_user(), so no message is lost
+
+
+def main():
+    if sys.argv[1:2] == ["approve"] and len(sys.argv) == 3:
+        return approve_in_terminal(sys.argv[2])
+    log(f"v{VERSION} ready; {len(load_templates())} templates")
+    for first in _INBOX:
+        _WAITING.append(first)
+        while _WAITING:
+            m = _WAITING.pop(0)
             try:
                 handle(m)
             except Exception as e:

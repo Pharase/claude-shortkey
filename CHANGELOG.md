@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+- **You approve learned templates before they run.** The first use shows the full code and asks you, before any file is written, in Claude Code's own
+  dialog; Claude cannot answer for you. A template that changes asks again. Templates learned earlier also ask once.
+  Clients that cannot ask do not run them until you run `python3 server/shortkey.py approve <id>` in a terminal.
+
 ## 0.6.0
 
 - **Auto-learning is built in again and on by default.** It stores code only on your computer and makes no network requests.

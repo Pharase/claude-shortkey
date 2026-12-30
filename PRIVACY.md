@@ -16,6 +16,7 @@ Everything is stored in `~/.claude-shortkey/` (or the folder set in `SHORTKEY_HO
 | `learn/handwritten.json` | How often code was written by hand although a template existed |
 | `learn/fp_index.json` | An index of the templates |
 | `templates/` | Templates that were learned, saved or generated, including default values taken from your code |
+| `approved.json` | Which learned templates you allowed to run |
 | `stats.json` | How often each template ran, and how many characters it saved |
 | `bin_cache/` | Compiled programs, so they start faster |
 | `embed_cache.json` | Search data, only if you turn on embeddings |

@@ -28,6 +28,8 @@ Converting or recognizing code
 - If a note says that a file you wrote matches a template, use `shortkey_run` for that task from then on.
 
 Rules
+- The first use of a learned (`auto-*`) template asks the user for approval. If it says "not run", do not run that code
+  another way: tell the user why.
 - Learned (`auto-*`) templates and universal skeletons have `VARS:` / `BODY:` comments: change only what they list.
 - A run that says a program "is not installed": tell the user, and suggest `python3 scripts/check_runtimes.py`.
 - Servers and Flutter apps are only written; tell the user the start command from the result.
