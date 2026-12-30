@@ -94,7 +94,7 @@ A learned template (`auto-*`) runs only after you approve it. Claude Code asks y
 python3 /absolute/path/to/claude-shortkey/server/shortkey.py approve <id>
 ```
 
-It shows the full code first. A template that changes needs approval again. Use the same `SHORTKEY_HOME` in that terminal.
+On Windows, use `python` or `py` if `python3` is not found. It shows the full code first. A template that changes needs approval again. Use the same `SHORTKEY_HOME` in that terminal.
 
 ## Tips
 
