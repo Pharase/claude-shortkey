@@ -1,6 +1,6 @@
 # Shortkey Code
 
-`v0.6.0` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
+`v0.6.1` · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Local models](docs/local-models.md) · [Google Apps Script](docs/apps-script.md)
 
 **Spend fewer Claude tokens on code that keeps coming back.**
 
@@ -220,7 +220,8 @@ It watches files that Claude **writes, edits or runs**:
    - everything else stays exactly as written.
 5. **Findable.** Each learned template gets 5–8 tags (from the file name, detected actions like fetch/parse/count, file formats and imported modules) and a description from the first comment or docstring, so a natural search finds it.
 6. **Safe for small models.** It starts with a comment block that lists the variables, their types and defaults, and what the program returns.
-7. Each later occasion **updates the template** with new defaults and variables.
+7. **You approve it first.** The first time a learned template would run, you see its code and Claude Code asks you. Claude cannot answer for you, and a template that changes asks again. In a client that cannot show the question, approve it in a terminal: `python3 server/shortkey.py approve <id>`.
+8. Each later occasion **updates the template** with new defaults and variables.
 
 Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
 

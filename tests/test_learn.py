@@ -102,7 +102,10 @@ class LearnTest(unittest.TestCase):
         importlib.reload(shortkey)
         for query in ("count lines containing word in log", "count hits in a log file"):
             self.assertIn(meta["id"], shortkey.t_find({"task": query, "lang": "python"}), query)
-        out = shortkey.t_run({"id": meta["id"], "vars": {"word": "TIMEOUT"}, "cwd": str(self.work)})
+        call = {"id": meta["id"], "vars": {"word": "TIMEOUT"}, "cwd": str(self.work)}
+        self.assertIn("not approved", shortkey.t_run(call))            # no client to ask: refused
+        shortkey.approve(shortkey.load_templates()[meta["id"]])
+        out = shortkey.t_run(call)
         self.assertIn("2 lines contain 'TIMEOUT'", out)
         self.assertIn("seen 3x", shortkey.t_learn({"action": "list"}))
 
@@ -164,6 +167,62 @@ class LearnTest(unittest.TestCase):
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("count_hits", learn.list_learned())
+
+    def test_user_approves_a_learned_template_before_its_first_run(self):
+        for d in "abc":
+            self.write_event(f"{d}/count_hits.py", script(path=str(self.work / "x.log").replace("\\", "/")))
+        (self.work / "x.log").write_text("ERROR\n")
+        tid = self.meta()[0]["id"]
+        self.env["SHORTKEY_RELOAD_SECONDS"] = "0"
+        p = subprocess.Popen([sys.executable, str(ROOT / "server" / "shortkey.py")], env=self.env, stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait, 30)
+        self.addCleanup(p.stdin.close)
+
+        def put(**m):
+            p.stdin.write(json.dumps(dict(m, jsonrpc="2.0")).encode() + b"\n")
+            p.stdin.flush()
+
+        def get():
+            return json.loads(p.stdout.readline())
+
+        def run(n):
+            put(id=n, method="tools/call", params={"name": "shortkey_run", "arguments": {"id": tid, "cwd": str(self.work)}})
+            return get()
+
+        def text(m):
+            return m["result"]["content"][0]["text"]
+
+        put(id=1, method="initialize", params={"capabilities": {"elicitation": {}}})
+        get()
+        q = run(2)                                                      # declined: not run, asked again next time
+        self.assertEqual(q["method"], "elicitation/create")
+        self.assertIn("if WORD in line", q["params"]["message"])        # the user sees the code
+        put(id=q["id"], result={"action": "decline"})
+        self.assertIn("did not approve", text(get()))
+
+        q = run(3)                                                      # tool call cancelled while asking: no hang
+        put(id=4, method="ping")
+        self.assertEqual(get()["id"], 4)
+        put(id=5, method="tools/list")                                  # waits its turn, is not lost
+        put(method="notifications/cancelled", params={"requestId": 3})
+        self.assertIn("did not approve", text(get()))
+        self.assertEqual(get()["id"], 5)
+        put(id=q["id"], result={"action": "accept"})                    # a late answer approves nothing
+
+        q = run(6)
+        self.assertEqual(q["method"], "elicitation/create")
+        put(id=q["id"], result={"action": "accept", "content": {}})
+        self.assertIn("1 lines contain", text(get()))
+        self.assertIn("1 lines contain", text(run(7)))                  # approved: not asked again
+
+        f = self.templates()[0]                                         # changed code: asked again
+        f.write_bytes(f.read_bytes().replace(b"lines contain", b"lines have"))
+        q = run(8)
+        self.assertEqual(q["method"], "elicitation/create")
+        put(id=q["id"], result={"action": "cancel"})
+        self.assertIn("did not approve", text(get()))
 
     def test_edit_run_loop_on_one_file_is_one_occasion(self):
         for i in range(6):   # Claude writes, edits and runs the same file in one session
