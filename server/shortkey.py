@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -997,7 +997,7 @@ TOOLS.append(
      "fn": t_trace})
 TOOLS.append(
     {"name": "shortkey_learn",
-     "description": "Templates learned from repeated code (needs the optional learning hook). list | forget <id> | promote <fingerprint>.",
+     "description": "Templates learned from code you write/run often. list | forget <id> | promote <fingerprint>.",
      "inputSchema": {"type": "object", "properties": {
          "action": {"type": "string", "enum": ["list", "forget", "promote"]},
          "id": {"type": "string"}}, "required": ["action"]},

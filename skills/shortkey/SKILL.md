@@ -20,6 +20,7 @@ Writing code costs output tokens. For common scripts, let the shortkey tools do 
    - Otherwise write the code yourself. If the task is likely to come back, save it with
      `shortkey_save` (JSON header with 5-8 tags, a line `---`, then code with `{{var}}` placeholders;
      use `{{var|q}}` for string literals, `"type": "int"` for numbers).
+   - Code you write or run often is also learned automatically. Check with `shortkey_learn list`.
 
 Converting or recognizing code
 - "Convert this to Go", or "what made this file": call `shortkey_trace` with `path` (or `code`) and `to_lang`,

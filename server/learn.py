@@ -2,7 +2,7 @@
 """
 Auto-learning: turn code that Claude writes or runs often into shortkey templates.
 
-Optional: the plugin ships no hook. Users can add this as a PostToolUse hook in their own settings (see README):
+Claude Code calls this as a PostToolUse hook (hooks/hooks.json, through server/learn-hook):
     python3 -S learn.py hook      < hook JSON on stdin
 
 For each code file written, edited or run:
@@ -674,13 +674,19 @@ def handle_hook(data):
         path = t if t.is_absolute() else cwd / t
         sp = str(path).replace("\\", "/")
         lang = EXT_LANG.get(path.suffix.lower())
-        if not lang or any(d in sp for d in SKIP_DIRS):
+        real = str(path.resolve()).replace("\\", "/")        # a link must not lead into a skipped folder
+        if not lang or any(d in sp or d in real for d in SKIP_DIRS):
             continue
         try:
+            if path.stat().st_size > MAX_CHARS * 4:         # UTF-8: at most 4 bytes per character
+                continue
             code = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
         parsed = split_literals(code, lang)
+        if looks_secret(code, *parsed):                     # neither stored nor repeated to Claude
+            log("skip (looks like it holds a secret):", sp)
+            continue
         hit = None
         try:
             hit = load_fp_index().get(fingerprint(code, lang))
@@ -741,10 +747,29 @@ def promote(key):
     return "not written: " + ("syntax check failed" if e.get("invalid") else "the code contains {{...}}")
 
 
+NOTICE = ("Shortkey Code auto-learning is on: it reads code files that Claude writes, edits or runs and stores them in {home} "
+          "on this computer. It does not upload them; Claude can see templates made from them. To turn it off, set "
+          "SHORTKEY_LEARN=0 (details: PRIVACY.md).")
+
+
+def first_run_notice():
+    """Tell the user once, before anything is recorded. True if the notice was shown now."""
+    marker = _home() / "learn" / "notice_shown"
+    if os.environ.get("SHORTKEY_LEARN", "1") == "0" or marker.exists():
+        return False
+    print(json.dumps({"systemMessage": NOTICE.format(home=_home())}), flush=True)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()                         # only after the notice was printed
+    return True
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hook":
         try:
-            learned, notes = handle_hook(json.load(sys.stdin.buffer))
+            data = json.load(sys.stdin.buffer)
+            if first_run_notice():         # learning starts with the next event
+                sys.exit(0)
+            learned, notes = handle_hook(data)
             if learned:
                 log("learned", learned)
             if notes:  # shown to Claude as extra context after the tool call
