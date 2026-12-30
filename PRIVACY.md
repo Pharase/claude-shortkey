@@ -15,6 +15,7 @@ Everything is stored in `~/.claude-shortkey/` (or the folder set in `SHORTKEY_HO
 | `learn/observed.json` | The code of each file seen, including its comments and values, up to 8 earlier sets of values, the file's path, and when it was seen |
 | `learn/handwritten.json` | How often code was written by hand although a template existed |
 | `learn/fp_index.json` | An index of the templates |
+| `learn/notice_shown`, `learn/lock`, `python_missing_shown` | Empty marker files: a message was already shown, or a write is in progress |
 | `templates/` | Templates that were learned, saved or generated, including default values taken from your code |
 | `approved.json` | Which learned templates you allowed to run |
 | `stats.json` | How often each template ran, and how many characters it saved |

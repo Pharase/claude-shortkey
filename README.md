@@ -135,17 +135,18 @@ On Windows, use `"command": "python"` (or `"py"`) if `python3` is not found.
 
 ## Languages and templates
 
-Every general-purpose language has the same core set, so Claude can switch languages without learning new names:
+Most languages share the same core set, so Claude can switch languages without learning new names:
 **http-get, grep-lines, csv-summary, find-files, word-freq, cli-skeleton, http-server, regex-extract, batch-rename**,
 plus **json-query**, or **dir-tree** / **file-stats** where the standard library has no JSON parser.
+Bash, Go and JavaScript have only the templates listed below; for anything else, Claude gets their universal skeleton.
 
 | Language | Prefix | Runs with | Extras | Tested here |
 |---|---|---|---|---|
 | Python | `py-` | the Python that runs the plugin | sqlite-query, json-query | ✅ |
-| JavaScript | `js-` | `bun`, `deno` or `node` | | ✅ (all four runtimes) |
+| JavaScript | `js-` | `bun`, `deno` or `node` | only fetch-json, grep-lines, http-server | ✅ (all four runtimes) |
 | TypeScript | `ts-` | `bun`, `deno`, `tsx` or `npx tsx` | json-query | ✅ (all four runtimes) |
-| Bash | `sh-` | `bash` | backup-dir, find-large | ✅ |
-| Go | `go-` | `go run` | | ✅ |
+| Bash | `sh-` | `bash` | only backup-dir, find-large | ✅ |
+| Go | `go-` | `go run` | only http-get | ✅ |
 | Ruby | `rb-` | `ruby` | json-query | ✅ |
 | PHP | `php-` | `php` (server: `php -S`) | json-query | ✅ |
 | Rust | `rs-` | `rustc` once, then the cached binary | dir-tree, file-stats | ✅ |
@@ -153,7 +154,7 @@ plus **json-query**, or **dir-tree** / **file-stats** where the standard library
 | C# | `cs-` | `dotnet run file.cs` (.NET 10) | json-query | ✅ |
 | C | `c-` | `gcc` once, then the cached binary | dir-tree | ✅ |
 | C++ | `cpp-` | `g++ -std=c++17` once, then the cached binary | dir-tree | ✅ |
-| PowerShell | `ps-` | `pwsh` | json-query | ✅ |
+| PowerShell | `ps-` | `pwsh`, or `powershell` if it is missing | json-query | ✅ |
 | R | `r-` | `Rscript` | plot-csv, linear-model, group-summary | ✅ |
 | Lua | `lua-` | `lua` 5.3+ | ini-parse, csv-sort | ✅ |
 | Kotlin | `kt-` | `kotlin file.main.kts` | dir-tree | ✅ |
@@ -213,7 +214,7 @@ For example, `py-csv-summary`, `rs-csv-summary` and `abl-csv-summary` are all fa
 shortkey_trace {"path": "report.py", "to_lang": "rust"}
 → match: py-csv-summary [python] family csv-summary (exact)
   vars: path="sales.csv", delimiter=","
-  same family in: abl, c, cpp, csharp, dart, java, kotlin, lua, php, powershell, r, ruby, rust, typescript
+  same family in: abl, appsscript, c, cpp, csharp, dart, java, kotlin, lua, php, powershell, r, ruby, rust, typescript
   to rust: shortkey_run {"id": "rs-csv-summary", "vars": {"path": "sales.csv", "delimiter": ","}}
 ```
 
@@ -244,7 +245,7 @@ It watches files that Claude **writes, edits or runs**:
 7. **You approve it first.** The first time Claude wants to use a learned template, you see its full code and Claude Code asks you. Claude cannot answer for you, and a template that changes asks again. In a client that cannot show the question, approve it in a terminal: `python3 server/shortkey.py approve <id>`.
 8. Each later occasion **updates the template** with new defaults and variables.
 
-Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
+Filters: code that looks like it contains secrets is never stored. That covers API keys and tokens (Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS, Google), JWTs, private keys, `user:password@` URLs, Bearer tokens and `password = "..."` style assignments. Files under `shortkey_out/`, `node_modules`, `.git`, `venv`, `site-packages`, `target`, `dist`, `build` and `__pycache__` are ignored, as are files under 5 lines or over 20,000 characters. `shortkey_learn forget <id>` deletes a learned template and stops that shape from being learned again; `SHORTKEY_LEARN=0` turns learning off.
 
 ## Search
 
@@ -257,7 +258,7 @@ Filters: code that looks like it contains secrets is never stored. That covers A
 - **Confidence cutoff:** a result must score at least `SHORTKEY_MIN_SCORE` (2.5) and match at least a third of the query's words. Otherwise the answer is "no template", not a false positive.
 - **Language filter:** aliases such as `py`, `node`, `golang`, `zsh`, `pwsh` and `progress` work. If nothing fits in the requested language, related languages are offered (JS↔TS, C↔C++, Java↔Kotlin, Dart↔Flutter), then any language, marked "other language".
 
-Benchmark (`tests/test_search_recall.py`, 34 noisy queries across the whole library): **Recall@1 100%, Recall@3 100%**, and unrelated queries return nothing.
+Benchmark (`tests/test_search_recall.py`, 38 noisy queries across the whole library): **Recall@1 100%, Recall@3 100%**, and unrelated queries return nothing.
 
 **Optional embedding reranker.** Set `SHORTKEY_EMBED_MODEL` (e.g. `nomic-embed-text` in Ollama). The top results are then reranked by cosine similarity. Template embeddings are cached by SHA-256 in `~/.claude-shortkey/embed_cache.json`, so unchanged templates are never embedded twice.
 
@@ -316,6 +317,7 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_LEARN` / `SHORTKEY_LEARN_MIN` | `1` / `3` | auto-learning on/off; separate occasions needed |
 | `SHORTKEY_DEBUG` | none | set to `1` to see why the hook skipped a file (run `claude --debug`) |
 | `SHORTKEY_LEARN_WINDOW` | `600` | seconds in which repeats of the same file count as one occasion |
+| `SHORTKEY_TRACE_MIN` | `0.8` | how similar edited code must be for `shortkey_trace` to call it a match |
 | `SHORTKEY_RELOAD_SECONDS` | `2` | how often the server checks template folders for changes |
 | `SHORTKEY_BIN_CACHE_MAX` | `200` | compiled builds kept in `bin_cache/` |
 | `SHORTKEY_JS_RUNTIME` | auto | force `bun`, `deno`, `node` or `tsx` |
@@ -323,6 +325,7 @@ Templates load from, in order (later ones override earlier ones with the same id
 | `SHORTKEY_API_URL` | `http://localhost:11434/v1/chat/completions` | OpenAI-compatible endpoint that needs no key (Ollama, LM Studio) |
 | `SHORTKEY_EMBED_MODEL` | none | turns on embedding rerank, e.g. `nomic-embed-text` |
 | `SHORTKEY_EMBED_URL` | `http://localhost:11434/api/embeddings` | Ollama-style embeddings endpoint |
+| `SHORTKEY_EMBED_WEIGHT` | `3.0` | how much the embedding score counts in the ranking |
 
 ## Local models (Ollama)
 
@@ -411,7 +414,7 @@ How to read it:
 ## Safety
 
 `shortkey_run` writes and **executes code on your machine** with your user permissions.
-Claude Code asks before each MCP tool call unless you allow it. Review templates from other people before adding them.
+Claude Code asks before each MCP tool call unless you allow it. A learned template also needs your approval before its first use, even if you allowed the tool. Review templates from other people before adding them.
 Rename templates default to dry runs, and servers and apps are never started automatically.
 
 ## Contributing
@@ -427,10 +430,10 @@ python3 benchmarks/run.py --update-readme                         # refresh the 
 
 | Test file | Checks |
 |---|---|
-| `test_shortkey.py` | the MCP protocol and every tool, end to end |
+| `test_shortkey.py` | the MCP protocol and every tool, end to end; the launcher; program output in any language |
 | `test_search_recall.py` | search recall on noisy queries; unrelated queries return nothing |
 | `test_trace.py` | every template traces back to itself with its exact values; conversion; universal skeletons |
-| `test_learn.py` | structural fingerprints, occasions, variables, tags, secret and syntax filters |
+| `test_learn.py` | structural fingerprints, occasions, variables, tags, secret and syntax filters; the hook and its first-run notice; approval of learned templates; programs are taken only from PATH |
 | `test_escaping.py` | every template with hostile values passes its language's syntax checker |
 | `test_abl_lint.py` | ABL templates pass the structural lint, and the lint catches real mistakes |
 | `test_apps_script.py` | every Apps Script template runs under Node against in-memory fakes of Google's services |

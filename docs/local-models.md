@@ -8,8 +8,8 @@ standard MCP server. Any MCP client can use the same folder. A practical split:
 | **Teacher** | Claude Code with the plugin | Writes new code; the learning hook turns repeated code into templates; `shortkey_save` keeps good one-offs |
 | **Fast executor** | A local model (e.g. `qwen2.5-coder:7b` in Ollama) through an MCP client such as Continue | Finds templates and fills in values; writes only the `body` of a universal skeleton when nothing fits |
 
-Both point at the same `SHORTKEY_HOME`, so whatever Claude Code learns today, the local model can run
-tomorrow, offline and at no cost.
+Both point at the same `SHORTKEY_HOME`, so what Claude Code learns today, the local model can run
+tomorrow, offline and at no cost, once you have approved it (see [Approving learned templates](#5-approving-learned-templates)).
 
 ## Why this suits small models
 
@@ -84,6 +84,17 @@ Any other MCP client works the same way: run `server/shortkey.py` with `SHORTKEY
 
 Put templates in a git repository and list it in `SHORTKEY_TEMPLATES` (`:`-separated, `;` on Windows) for
 everyone, local models included. Personal learned templates stay in each person's `SHORTKEY_HOME`.
+
+### 5. Approving learned templates
+
+A learned template (`auto-*`) runs only after you approve it. Claude Code asks you the first time. The approval is saved in
+`SHORTKEY_HOME`, so it also counts for the local model. If your MCP client cannot ask, approve the template in a terminal:
+
+```bash
+python3 /absolute/path/to/claude-shortkey/server/shortkey.py approve <id>
+```
+
+It shows the full code first. A template that changes needs approval again. Use the same `SHORTKEY_HOME` in that terminal.
 
 ## Tips
 

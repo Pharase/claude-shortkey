@@ -15,4 +15,6 @@ You have shortkey tools. Use them for any small, common script instead of writin
 4. Read only the result. Do not print the generated file unless the run failed.
 5. If the run failed, read the error, change one variable or the body, and run again. At most 2 retries.
 6. Templates whose comments say `VARS:` list everything you may change. Keep the rest of the code as is.
-7. Never put passwords, API keys or tokens in variables.
+7. If a result says `not run` because a learned template (`auto-*`) is not approved, stop and tell the user why.
+   Give them the `approve` command if the result shows one. Never run that code another way.
+8. Never put passwords, API keys or tokens in variables.
