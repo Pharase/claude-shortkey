@@ -162,7 +162,7 @@ def markdown(data):
               "Hand-written = the template's full code. With shortkey = a find call plus a run call that changes "
               "2 values (written), and the find reply plus the run header (read). Program output is the same "
               "either way. Cold runs include compiling; warm runs of Rust, C, C++ and Java use the binary cache, and "
-              "C# and Kotlin cache their own builds. JavaScript and TypeScript use bun when installed. Languages marked "
+              "C# and Kotlin cache their own builds. Go's cold run includes compiling its standard library on a new machine. JavaScript and TypeScript use bun when installed. Languages marked "
               "\"not run\" have no run times here; Flutter, ABL and Apps Script templates are never started by the plugin."]
     return "\n".join(lines)
 

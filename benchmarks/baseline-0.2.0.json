@@ -320,21 +320,22 @@
     }
   },
   "overhead": {
-    "find_ms": 0.682,
-    "render_ms": 5.76,
-    "trace_ms": 6.74,
-    "hook_learn_ms": 86.8,
-    "hook_match_ms": 107.3,
-    "hook_work_ms": 9.415,
+    "find_ms": 0.835,
+    "render_ms": 5.278,
+    "trace_ms": 5.791,
+    "hook_learn_ms": 62.8,
+    "hook_match_ms": 60.0,
+    "hook_work_ms": 6.231,
     "compile_warm_s": {
-      "rs": 0.44,
-      "c": 0.091,
-      "cpp": 0.841,
-      "java": 0.807
+      "rs": 0.238,
+      "c": 0.067,
+      "cpp": 0.536,
+      "java": 0.47
     },
     "js_ts_run_s": {
-      "js-grep-lines": 0.038,
-      "ts-word-freq": 0.15
+      "js-grep-lines": 0.029,
+      "ts-word-freq": 0.109
     }
-  }
+  },
+  "overhead_measured": "2026-12-30 on Linux x86_64, 4 CPUs (GitHub Actions), same machine as the current results; median of 3 rounds"
 }
