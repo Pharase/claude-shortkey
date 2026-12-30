@@ -74,7 +74,7 @@ def version_of(cmd, args):
     if not args:
         return ""
     try:
-        p = subprocess.run([cmd] + args, capture_output=True, text=True, timeout=60)
+        p = subprocess.run([cmd] + args, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return (p.stdout + p.stderr).strip()

@@ -12,6 +12,7 @@ Protocol: MCP over stdio (newline-delimited JSON-RPC 2.0).
 """
 import hashlib
 import json
+import locale
 import os
 import re
 import shlex
@@ -42,6 +43,7 @@ import learn  # noqa: E402
 
 # Windows: programs we start do not look for other programs in the open project first (see learn.which)
 os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")       # Python programs print any language, also on Windows
 
 LANG_ALIASES = indexer.LANG_ALIASES
 # Each runner is a list of steps; each step is a command. "{file}" = source file.
@@ -318,6 +320,21 @@ def _exe(argv):
     return [learn.which(argv[0]) or argv[0]] + argv[1:]
 
 
+def _text(b):
+    """Program output as text: UTF-8, or the system encoding for older Windows programs."""
+    try:
+        s = (b or b"").decode("utf-8")
+    except UnicodeDecodeError:
+        s = b.decode(locale.getpreferredencoding(False), errors="replace")
+    return s.replace("\r\n", "\n")
+
+
+def _run(argv, cwd, timeout):
+    p = subprocess.run(_exe(argv), cwd=str(cwd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    p.stdout, p.stderr = _text(p.stdout), _text(p.stderr)
+    return p
+
+
 def _fill(argv, tpl, path, extra=None):
     final = tpl.get("_final", {})
     out = []
@@ -402,8 +419,7 @@ def prepare(tpl, path, code=None, timeout=RUN_TIMEOUT, cwd=None):
         tmp_final[0].mkdir(parents=True, exist_ok=True)
     for cmd in p["build"]:
         try:
-            r = subprocess.run(_exe(cmd), cwd=str(cwd or path.parent), capture_output=True, text=True,
-                               timeout=timeout, stdin=subprocess.DEVNULL)
+            r = _run(cmd, cwd or path.parent, timeout)
         except subprocess.TimeoutExpired:
             return None, f"timeout after {timeout}s (build step)"
         if r.returncode != 0:
@@ -625,10 +641,9 @@ def t_run(args):
         msg.append(note)
         return "\n".join(msg)
     try:
-        p = subprocess.run(_exe(cmd + extra), cwd=str(cwd), capture_output=True, text=True,
-                           timeout=timeout, stdin=subprocess.DEVNULL)
+        p = _run(cmd + extra, cwd, timeout)
     except subprocess.TimeoutExpired as e:
-        out_s = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        out_s = _text(e.stdout)
         msg.append(f"timeout after {timeout}s")
         if out_s:
             msg.append("--- stdout ---\n" + clip(out_s))

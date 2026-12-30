@@ -6,6 +6,7 @@
   that name in the open project was started instead, so an untrusted project could run its own code.
 - Learning also sees scripts run as `python3 "my x.py"`, `./x.py`, `python3.11 x.py` or with a full interpreter path.
 - Files saved at the same moment are all recorded.
+- Fixed on Windows: programs that print Thai or other non-Windows characters no longer make a run fail.
 - If Python is missing, Claude Code tells you once what to install, instead of the plugin failing silently.
 - `SHORTKEY_DEBUG=1` shows the hook's messages again.
 - Benchmarks: the script works on Windows, the table says where each side was measured, and the note about ABL is corrected.

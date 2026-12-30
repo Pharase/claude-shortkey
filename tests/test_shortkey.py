@@ -160,6 +160,13 @@ class ShortkeyTest(unittest.TestCase):
         (sub / "a.txt").write_text("a")
         self.assertIn("created", self.run_ok("sh-backup-dir", vars={"src": "proj", "dest": "bk"}))
 
+    def test_program_output_in_any_language(self):
+        (self.work / "thai.txt").write_text("สวัสดี สวัสดี โลก\n", encoding="utf-8")
+        self.assertIn("โลก", self.run_ok("py-word-freq", vars={"path": "thai.txt"}))
+        self.assertEqual(shortkey._text(b"a\r\nb"), "a\nb")
+        self.assertEqual(shortkey._text(None), "")
+        self.assertTrue(shortkey._text(b"caf\xe9").startswith("caf"))      # not UTF-8: no crash
+
     def test_run_cli_help(self):
         self.assertIn("usage: mytool", self.run_ok("py-cli-skeleton"))
 
