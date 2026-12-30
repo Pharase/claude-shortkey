@@ -19,7 +19,7 @@ the template, writes the file, runs it, and returns a short, trimmed result.
 ```
 
 Across all 178 templates, Claude writes **74% fewer output tokens per use**, and total token cost is **64% lower**.
-Savings range from 39% for short Bash scripts to 88% for Flutter screens: the longer the boilerplate, the bigger the saving.
+Savings range from 44% for short R scripts to 88% for Flutter screens: the longer the boilerplate, the bigger the saving.
 See [Benchmarks](#benchmarks) for each language. Run `shortkey_stats` to see your own totals.
 
 - **No setup:** Python 3.9+ standard library only. No `pip install`.
