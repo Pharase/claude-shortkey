@@ -229,6 +229,21 @@ class LearnTest(unittest.TestCase):
         put(id=q["id"], result={"action": "cancel"})
         self.assertIn("did not approve", text(get()))
 
+    def test_old_records_expire_but_templates_stay(self):
+        now, day = time.time(), 86400
+        other = "import os\nA = 1\nB = 2\nprint(os.getcwd())\nprint(A + B)\n"
+        for d in "abc":
+            learn.observe(f"/{d}/count_hits.py", script(), "python", now=now)          # becomes a template
+        learn.observe("/a/once.py", other, "python", now=now)
+        newer = other.replace("getcwd", "getpid")
+        learn.observe("/a/newer.py", newer, "python", now=now + 89 * day)
+        self.assertIn("once", learn.list_learned())
+        learn.observe("/a/newer.py", newer, "python", now=now + 91 * day)
+        self.assertNotIn("once", learn.list_learned())
+        self.assertIn("newer", learn.list_learned())
+        self.assertIn("count_hits", learn.list_learned())
+        self.assertEqual(len(self.templates()), 1)
+
     def test_edit_run_loop_on_one_file_is_one_occasion(self):
         for i in range(6):   # Claude writes, edits and runs the same file in one session
             self.write_event("loop/count_hits.py", script(f"{i}.log", f"W{i}"))

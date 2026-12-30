@@ -70,6 +70,7 @@ def _window():
 MAX_CHARS = 20000
 MAX_VARIANTS = 8
 MAX_OCCASIONS = 50
+KEEP_SECONDS = 90 * 86400      # code that did not become a template is deleted when not seen for this long
 
 EXT_LANG = {
     ".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
@@ -644,6 +645,7 @@ def observe(path, code, lang=None, now=None, parsed=None):
         e["variants"].remove(values)
     e["variants"] = (e["variants"] + [values])[-MAX_VARIANTS:]
     tid = write_template(e) if len(occ) >= _min_seen() else None
+    db["seen"] = {k: x for k, x in db["seen"].items() if x.get("template") or now - x.get("last", now) < KEEP_SECONDS}
     save_db(db)
     return tid
 

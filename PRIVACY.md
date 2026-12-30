@@ -25,7 +25,7 @@ Programs made from templates are written to `shortkey_out/` in your project, or 
 
 **Not recorded:** files under 5 lines or over 20,000 characters, files run in a way the hook does not recognize, files that are not in a supported language, files in folders such as `.git`, `node_modules`, `venv`, `dist` and `build`, and code that looks like it contains a password, key or token. That last check looks for known patterns, so **it can miss a secret**. Don't keep secrets in code.
 
-There is no automatic expiry: the data stays until you delete it.
+**How long it is kept:** code in `learn/observed.json` that did not become a template is deleted once it has not been seen for 90 days. This happens the next time the hook records something, so if you turn learning off, old records stay until you delete them. Learned templates, and the records they were made from, stay until you delete them.
 
 ## What can leave your computer
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- **Learned records expire.** Code that did not become a template is deleted after 90 days without being seen again.
+  Learned templates stay until you delete them.
+
 ## 0.6.1
 
 - **You approve learned templates before they run.** The first use shows the full code and asks you, before any file is written, in Claude Code's own
