@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+- **New name: `shortkey-code`** (was `skc`), because the plugin directory found `skc` too close to another plugin's name.
+  The marketplace is still `skc`: `/plugin install shortkey-code@skc`. `renames` entries map both older names to the new one.
+  The slash command is now `/shortkey-code:sk`; the tools are still `shortkey_*`, and your data stays in place.
+- **No more API keys.** The plugin no longer reads `ANTHROPIC_API_KEY` or `SHORTKEY_API_KEY`, and
+  `SHORTKEY_PROVIDER` is gone. `shortkey_generate` works with local models that need no key (Ollama, LM Studio):
+  set `SHORTKEY_MODEL`. Existing Ollama setups keep working; generating with the Claude API or another paid API does not.
+- Fixed on Windows: the plugin starts without `python3`. `server/start.cmd` tries every `python3`, `python` and `py`
+  on PATH and uses the first that is Python 3.9+, so Microsoft Store links and broken installs are skipped.
+  macOS and Linux start through `server/start`, which runs `python3` as before.
+- Python templates run with the same Python as the plugin.
+- Fixed on Windows: `scripts/check_runtimes.py` no longer crashes when its output is piped.
+
 ## 0.4.0
 
 - **The plugin no longer installs a hook.** Auto-learning is now optional: to keep it, add the hook to your own

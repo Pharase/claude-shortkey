@@ -52,7 +52,6 @@ ollama pull qwen2.5-coder:7b          # a model that supports tool calls
 Optional: let shortkey use it to write new templates:
 
 ```bash
-export SHORTKEY_PROVIDER=openai
 export SHORTKEY_API_URL=http://localhost:11434/v1/chat/completions
 export SHORTKEY_MODEL=qwen2.5-coder:7b
 ```
