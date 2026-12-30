@@ -333,28 +333,36 @@ def _write_json(path, data):
     os.replace(tmp, path)
 
 
+def _try_lock(fd):
+    """Lock an open file without waiting; an OSError means another process holds it."""
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 @contextmanager
 def locked(wait=5.0):
-    """One process at a time changes the learning files. After `wait` seconds it goes on without the lock."""
+    """One process at a time changes the shared files. After `wait` seconds it goes on without the lock.
+    The system frees the lock when its process ends, even after a crash; the empty file stays."""
     f = _home() / "learn" / "lock"
     f.parent.mkdir(parents=True, exist_ok=True)
-    end, mine = time.time() + wait, False
-    while not mine and time.time() < end:
-        try:
-            os.close(os.open(f, os.O_CREAT | os.O_EXCL))
-            mine = True
-        except OSError:                      # held by another process (or, on Windows, just being deleted)
-            try:
-                if time.time() - f.stat().st_mtime > 15:       # left behind: a hook is stopped after 10 s
-                    f.unlink()
-            except OSError:
-                pass
-            time.sleep(0.01)
+    fd = os.open(f, os.O_CREAT | os.O_RDWR)
     try:
+        end = time.time() + wait
+        while time.time() < end:
+            try:
+                _try_lock(fd)
+                break
+            except (BlockingIOError, PermissionError):     # held by another process
+                time.sleep(0.01)
+            except OSError:                                # this disk has no locks (some network folders)
+                break
         yield
     finally:
-        if mine:
-            f.unlink(missing_ok=True)
+        os.close(fd)                                       # also frees the lock
 
 
 def load_db():

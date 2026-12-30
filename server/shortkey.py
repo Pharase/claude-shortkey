@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_DIR = ROOT / "templates"
 HOME = Path(os.environ.get("SHORTKEY_HOME", str(Path.home() / ".claude-shortkey")))
@@ -535,8 +535,9 @@ def needs_approval(tpl):
 def approve(tpl):
     HOME.mkdir(parents=True, exist_ok=True)
     tmp = APPROVED_FILE.with_suffix(f".tmp{os.getpid()}")
-    tmp.write_text(json.dumps(dict(_approvals(), **{tpl["id"]: _tpl_hash(tpl)})))
-    os.replace(tmp, APPROVED_FILE)
+    with learn.locked():                 # another process may be approving a different template
+        tmp.write_text(json.dumps(dict(_approvals(), **{tpl["id"]: _tpl_hash(tpl)})))
+        os.replace(tmp, APPROVED_FILE)
 
 
 def _visible(code):
