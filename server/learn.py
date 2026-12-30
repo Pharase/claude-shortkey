@@ -351,8 +351,8 @@ def locked(wait=5.0):
     f.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(f, os.O_CREAT | os.O_RDWR)
     try:
-        end = time.time() + wait
-        while time.time() < end:
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
             try:
                 _try_lock(fd)
                 break

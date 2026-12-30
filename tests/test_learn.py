@@ -287,7 +287,7 @@ class LearnTest(unittest.TestCase):
         code = "import learn, time\nwith learn.locked():\n    print('held', flush=True)\n    time.sleep(60)"
         p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, env=self.env, cwd=str(ROOT / "server"))
         self.assertIn(b"held", p.stdout.readline())
-        with open(self.home / "learn" / "lock") as f, self.assertRaises(OSError):
+        with open(self.home / "learn" / "lock", "r+") as f, self.assertRaises((BlockingIOError, PermissionError)):
             learn._try_lock(f.fileno())
         p.kill()
         p.wait()
@@ -299,15 +299,18 @@ class LearnTest(unittest.TestCase):
     def test_approvals_at_the_same_moment_are_all_kept(self):
         code = ("import shortkey, sys\nold = shortkey._approvals\nimport time\n"
                 "def slow():\n    d = old(); time.sleep(0.1); return d\nshortkey._approvals = slow\n"
-                "sys.stdin.readline()\n"
+                "print('ready', flush=True)\nsys.stdin.readline()\n"
                 "shortkey.approve({'id': sys.argv[1], 'body': '', 'vars': {}, 'lang': 'python'})")
-        procs = [subprocess.Popen([sys.executable, "-c", code, f"auto-{i}"], stdin=subprocess.PIPE, env=self.env,
-                                  cwd=str(ROOT / "server")) for i in range(4)]
+        procs = [subprocess.Popen([sys.executable, "-c", code, f"auto-{i}"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, env=self.env, cwd=str(ROOT / "server")) for i in range(4)]
+        for p in procs:
+            self.assertIn(b"ready", p.stdout.readline())
         for p in procs:
             p.stdin.write(b"go\n")
             p.stdin.close()
         for p in procs:
             self.assertEqual(p.wait(60), 0)
+            p.stdout.close()
         self.assertEqual(len(json.loads((self.home / "approved.json").read_text())), 4)
 
     def test_edit_run_loop_on_one_file_is_one_occasion(self):
