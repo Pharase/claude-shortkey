@@ -9,6 +9,12 @@
   "homepage": "https://github.com/Pharase/claude-shortkey",
   "repository": "https://github.com/Pharase/claude-shortkey",
   "license": "MIT",
+  "mcpServers": {
+    "shortkey": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/server/start",
+      "args": []
+    }
+  },
   "keywords": [
     "skc",
     "shortkey",

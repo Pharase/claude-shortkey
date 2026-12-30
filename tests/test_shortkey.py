@@ -272,7 +272,7 @@ class ShortkeyTest(unittest.TestCase):
 
 class LauncherTest(unittest.TestCase):
     def test_launcher_starts_the_server(self):
-        cmd = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["shortkey"]["command"]
+        cmd = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["mcpServers"]["shortkey"]["command"]
         exe = cmd.replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT))
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
